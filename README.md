@@ -22,7 +22,8 @@ If a file doesn't convert, or the PSD looks wrong, every file on the page has **
 and **Email it to us** links with the details filled in. Email needs no account: on iPhone and iPad,
 Mail offers Mail Drop for files too big to attach. Sharing the file is always optional.
 
-Only `.art` and `.artstudio` files are accepted. Anything else is refused without being read, and a
+Only `.art` and `.artstudio` files are accepted. Artstudio Pro's `.artstudio` format isn't supported;
+if one isn't in the `.art` layout, the page says so and invites the person to send it in. Anything else is refused without being read, and a
 program renamed to `.art` (Windows, Linux or macOS executables, or scripts) is refused by its first
 bytes. Refused files get no report links.
 

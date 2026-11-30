@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ConversionInfo } from '../convert'
 import { ArtError, RejectedFileError, UnsupportedError } from '../art/errors'
 import {
+  ARTSTUDIO_NOT_SUPPORTED,
   failureStatus,
   formatMB,
   psdFileName,
@@ -76,6 +77,19 @@ describe('statuses', () => {
 
   it('says a deliberately unsupported file cannot be converted', () => {
     expect(failureStatus(new UnsupportedError('Too big.'))).toBe("Can't convert: Too big.")
+  })
+
+  it('invites a .artstudio file that is not in the .art layout instead of erroring', () => {
+    const error = new ArtError('Not an .art file (unrecognised header).')
+    expect(failureStatus(error, 'Drawing.artstudio')).toBe(ARTSTUDIO_NOT_SUPPORTED)
+    expect(failureStatus(error, 'Drawing.ARTSTUDIO')).toBe(ARTSTUDIO_NOT_SUPPORTED)
+    expect(failureStatus(error, 'Drawing.art')).toBe('Not an .art file (unrecognised header).')
+  })
+
+  it('still rejects a program named .artstudio', () => {
+    expect(failureStatus(new RejectedFileError('This is a program.'), 'x.artstudio')).toBe(
+      'Rejected: This is a program.',
+    )
   })
 
   it('marks a refused file as rejected', () => {

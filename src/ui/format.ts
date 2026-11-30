@@ -39,9 +39,18 @@ export function warnedStatus(info: ConversionInfo, bytes: number): string {
   return `Converted with ${what}: ${summary(info, bytes)}`
 }
 
-/** The message for a failed conversion, by error type. */
-export function failureStatus(error: unknown): string {
+export const ARTSTUDIO_NOT_SUPPORTED =
+  "Artstudio Pro (.artstudio) files aren't supported yet. If you'd like them to be, send one in and we'll take a look."
+
+/**
+ * The message for a failed conversion, by error type. A .artstudio file that
+ * isn't in the .art layout gets an invitation rather than an error: the format
+ * isn't supported, but samples are welcome.
+ */
+export function failureStatus(error: unknown, fileName = ''): string {
   if (error instanceof Error) {
+    const unreadable = error.name === 'ArtError'
+    if (unreadable && /\.artstudio$/i.test(fileName)) return ARTSTUDIO_NOT_SUPPORTED
     if (error.name === 'RejectedFileError') return `Rejected: ${error.message}`
     if (error.name === 'UnsupportedError') return `Can't convert: ${error.message}`
     if (error.name === 'ArtError') return error.message

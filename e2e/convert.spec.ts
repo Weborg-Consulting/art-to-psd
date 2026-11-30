@@ -184,6 +184,24 @@ test.describe('files the page refuses', () => {
     await expect(row.emailReport).toHaveCount(0)
   })
 
+  test('welcomes a .artstudio file it cannot read, with ways to send it in', async ({
+    converter,
+    rawFile,
+  }) => {
+    await converter.choose([
+      await rawFile(
+        'Comic.artstudio',
+        new Uint8Array([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      ),
+    ])
+    const row = converter.row('Comic.artstudio')
+    await expect(row.status).toHaveText(
+      "Artstudio Pro (.artstudio) files aren't supported yet. If you'd like them to be, send one in and we'll take a look.",
+    )
+    await expect(row.reportOnGitHub).toBeVisible()
+    await expect(row.emailReport).toBeVisible()
+  })
+
   test('accepts a .artstudio file and names the PSD after it', async ({ converter, artFile }) => {
     await converter.choose([await artFile('Drawing.artstudio')])
     await expect(converter.row('Drawing.artstudio').save).toHaveAttribute('download', 'Drawing.psd')

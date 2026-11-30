@@ -4,6 +4,7 @@ import { convert, type ConversionInfo } from '../convert'
 import { hasAllowedExtension } from '../art/filetype'
 import { KOFI_URL, REPO_URL, REPORT_EMAIL } from './config'
 import {
+  ARTSTUDIO_NOT_SUPPORTED,
   failureStatus,
   psdFileName,
   readyStatus,
@@ -109,8 +110,10 @@ function showWarned(row: Row, psd: Blob, info: ConversionInfo): void {
 function showFailed(row: Row, error: unknown): void {
   const status = row.item.querySelector('.status')
   if (status) {
-    status.textContent = failureStatus(error)
-    status.classList.add('err')
+    const message = failureStatus(error, row.file.name)
+    status.textContent = message
+    // An unsupported .artstudio file is an invitation, not an error.
+    status.classList.add(message === ARTSTUDIO_NOT_SUPPORTED ? 'warn' : 'err')
   }
   // Rejected files (wrong type, executables) get no report links: nobody should
   // be prompted to send one in.
