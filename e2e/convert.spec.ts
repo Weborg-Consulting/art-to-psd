@@ -125,6 +125,11 @@ test.describe('supporting the tool', () => {
     await expect(converter.tipLink).toHaveAttribute('href', KOFI)
     await expect(converter.tipLink).toHaveAttribute('target', '_blank')
     await expect(converter.tipLink).toHaveAttribute('rel', 'noopener')
+    await expect(converter.tipCard).toContainText(
+      'If it saved you time or gave you peace of mind, a coffee is always appreciated and never expected.',
+    )
+    // The tip must never compete with Save: it uses the quiet outline style.
+    await expect(converter.tipLink).toHaveClass(/\bquiet\b/)
   })
 
   test('does not ask after a file fails to convert', async ({ converter, rawFile }) => {

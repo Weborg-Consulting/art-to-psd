@@ -51,7 +51,7 @@ export class ConverterPage {
     this.clearList = page.getByRole('button', { name: 'Clear list' })
     this.sourceLink = page.getByRole('link', { name: 'Report it on GitHub' })
     this.tipCard = page.getByRole('complementary', { name: 'Support this tool' })
-    this.tipLink = this.tipCard.getByRole('link', { name: '☕ Buy me a coffee on Ko-fi' })
+    this.tipLink = this.tipCard.getByRole('link', { name: '☕ Ko-fi' })
     this.footerEmail = page.getByRole('link', { name: 'email arthur@weborg.consulting' })
     this.footerTipLink = page.getByRole('link', { name: '☕ Buy me a coffee', exact: true })
   }
