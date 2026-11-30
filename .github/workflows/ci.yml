@@ -92,17 +92,14 @@ jobs:
         if: always()
         run: chown -R "$(stat -c '%u:%g' "$GITHUB_WORKSPACE")" "$GITHUB_WORKSPACE"
 
-  deploy:
-    name: deploy to GitHub Pages
+  # Build and deploy are separate jobs, as GitHub's Pages docs set them up: the
+  # deploy job starts only after the upload has finished and is listed, which
+  # avoids deploy-pages looking for the artifact before it is visible.
+  pages-build:
+    name: build for GitHub Pages
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [static, unit, integration, system]
     runs-on: [self-hosted]
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Clean root-owned files left by a cancelled system-test run
         run: docker run --rm -v "$PWD":/w alpine:3.20 sh -c 'rm -rf /w/test-results /w/playwright-report' || true
@@ -117,5 +114,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  deploy:
+    name: deploy to GitHub Pages
+    needs: pages-build
+    runs-on: [self-hosted]
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
