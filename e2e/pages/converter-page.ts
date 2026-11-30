@@ -3,8 +3,9 @@ import type { Download, Locator, Page } from '@playwright/test'
 /** One converted (or failed) file in the list. */
 export class FileRow {
   readonly status: Locator
-  readonly save: Locator
-  readonly saveAnyway: Locator
+  readonly downloadPsd: Locator
+  readonly downloadAnyway: Locator
+  readonly downloaded: Locator
   readonly reportOnGitHub: Locator
   readonly emailReport: Locator
   readonly looksWrong: Locator
@@ -12,15 +13,16 @@ export class FileRow {
 
   constructor(readonly root: Locator) {
     this.status = root.getByRole('status')
-    this.save = root.getByRole('link', { name: 'Save', exact: true })
-    this.saveAnyway = root.getByRole('link', { name: 'Save anyway' })
+    this.downloadPsd = root.getByRole('link', { name: 'Download PSD', exact: true })
+    this.downloadAnyway = root.getByRole('link', { name: 'Download anyway' })
+    this.downloaded = root.getByRole('link', { name: 'Downloaded', exact: true })
     this.reportOnGitHub = root.getByRole('link', { name: 'Report on GitHub' })
     this.emailReport = root.getByRole('link', { name: 'Email it to us' })
     this.looksWrong = root.getByText('Something look wrong?')
     this.warnings = root.getByRole('group').getByRole('listitem')
   }
 
-  /** Click a save link and return the resulting download. */
+  /** Click a download link and return the resulting download. */
   async download(link: Locator): Promise<Download> {
     const page = this.root.page()
     const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
@@ -34,7 +36,8 @@ export class ConverterPage {
   readonly privacyNote: Locator
   readonly picker: Locator
   readonly fileList: Locator
-  readonly saveAll: Locator
+  readonly downloadAll: Locator
+  readonly downloadAllNote: Locator
   readonly clearList: Locator
   readonly sourceLink: Locator
   readonly tipCard: Locator
@@ -47,7 +50,8 @@ export class ConverterPage {
     this.privacyNote = page.getByText('Your artwork never leaves your device.')
     this.picker = page.locator('input[type=file]')
     this.fileList = page.getByRole('list', { name: 'Files' })
-    this.saveAll = page.getByRole('button', { name: 'Save all' })
+    this.downloadAll = page.getByRole('button', { name: /^Download all/ })
+    this.downloadAllNote = page.getByRole('status', { name: 'Files left out of Download all' })
     this.clearList = page.getByRole('button', { name: 'Clear list' })
     this.sourceLink = page.getByRole('link', { name: 'Report it on GitHub' })
     this.tipCard = page.getByRole('complementary', { name: 'Support this tool' })

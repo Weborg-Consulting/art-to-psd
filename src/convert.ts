@@ -2,6 +2,7 @@
 // builds the output Blob from parts, so peak memory is about one layer plus
 // the compressed output plus an 8-bit RGB canvas.
 
+import { planProgress } from './core/progress'
 import { yieldToBrowser } from './core/yield'
 import type { ArtLayer } from './art/layout'
 import { readArt, readLayerPixels } from './art/reader'
@@ -11,8 +12,16 @@ import { documentHead, layerInfoLength, layerRecord, layerSectionTail } from './
 
 export interface ConvertOptions {
   compression?: Compression
-  /** Called with 0..1 after each layer. */
-  onProgress?: (fraction: number) => void
+  /** Called after each layer and at the end, weighted by layer size. */
+  onProgress?: (progress: Progress) => void
+}
+
+export interface Progress {
+  /** 0..1, weighted by how much work each layer is. */
+  fraction: number
+  /** Layers finished so far. */
+  layersDone: number
+  layers: number
 }
 
 export interface ConversionInfo {
@@ -71,9 +80,14 @@ export async function convert(blob: Blob, options: ConvertOptions = {}): Promise
   const { width, height } = doc
   const canvas = whiteCanvas(width * height)
   const encoded: EncodedLayer[] = []
+  const layers = doc.layers.length
+  const plan = planProgress(
+    doc.layers.map((l) => l.width * l.height),
+    width * height,
+  )
   for (const [i, layer] of doc.layers.entries()) {
     encoded.push(await encodeLayer(blob, layer, canvas, width, compression))
-    options.onProgress?.((i + 1) / (doc.layers.length + 1))
+    options.onProgress?.({ fraction: plan.afterLayer[i] ?? 0, layersDone: i + 1, layers })
     await yieldToBrowser()
   }
 
@@ -88,7 +102,7 @@ export async function convert(blob: Blob, options: ConvertOptions = {}): Promise
     layerSectionTail(recordBytes, channelBytes),
     ...encodeMerged(canvas, width, height, compression),
   ]
-  options.onProgress?.(1)
+  options.onProgress?.({ fraction: 1, layersDone: layers, layers })
   const psd = new Blob(parts as BlobPart[], { type: 'image/vnd.adobe.photoshop' })
   return { psd, info: { width, height, ...summarize(doc) } }
 }

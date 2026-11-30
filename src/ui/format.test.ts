@@ -3,6 +3,8 @@ import type { ConversionInfo } from '../convert'
 import { ArtError, RejectedFileError, UnsupportedError } from '../art/errors'
 import {
   ARTSTUDIO_NOT_SUPPORTED,
+  convertingStatus,
+  downloadAllState,
   failureStatus,
   formatMB,
   psdFileName,
@@ -205,5 +207,35 @@ describe('reportEmailUrl', () => {
     expect(body).toContain('Tap the paperclip in this email and choose the .art file from Files.')
     expect(body).toContain('Use Mail Drop?')
     expect(body).toContain('Browser: UA/1')
+  })
+})
+
+describe('convertingStatus', () => {
+  it.each([
+    [0, 13, 'Converting… layer 1 of 13'],
+    [12, 13, 'Converting… layer 13 of 13'],
+    [13, 13, 'Converting…'],
+    [0, 0, 'Converting…'],
+  ])('%d of %d done -> %s', (done, total, want) => {
+    expect(convertingStatus(done, total)).toBe(want)
+  })
+})
+
+describe('downloadAllState', () => {
+  it('counts the clean files it will download', () => {
+    expect(downloadAllState(3, 0)).toEqual({ label: 'Download all (3)', disabled: false, note: '' })
+  })
+
+  it('says how many files with warnings it leaves out', () => {
+    expect(downloadAllState(2, 1).note).toBe(
+      '1 with warnings is left for you to check and download one by one.',
+    )
+    expect(downloadAllState(2, 3).note).toBe(
+      '3 with warnings are left for you to check and download one by one.',
+    )
+  })
+
+  it('is disabled when there is nothing clean to download', () => {
+    expect(downloadAllState(0, 2)).toMatchObject({ label: 'Download all', disabled: true })
   })
 })

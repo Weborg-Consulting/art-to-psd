@@ -44,15 +44,17 @@
 
       <ul class="files" id="files" aria-label="Files"></ul>
       <div class="actions" id="actions" hidden>
-        <button
-          class="btn quiet small"
-          id="save-all"
-          type="button"
-          title="Files with warnings are skipped; save those one by one"
-        >
-          Save all
+        <button class="btn quiet small" id="download-all" type="button" disabled>
+          Download all
         </button>
         <button class="btn quiet small" id="clear" type="button">Clear list</button>
+        <p
+          class="actions-note"
+          id="download-all-note"
+          role="status"
+          aria-label="Files left out of Download all"
+          hidden
+        ></p>
       </div>
 
       <aside class="tip" id="tip" aria-label="Support this tool" hidden>
@@ -60,7 +62,7 @@
           This converter is free, with no ads and no uploads. If it saved you time or gave you peace
           of mind, a coffee is always appreciated and never expected.
         </p>
-        <!-- Outline style on purpose: Save stays the only solid button on the page. -->
+        <!-- Outline style on purpose: Download PSD stays the only solid button on the page. -->
         <a
           class="btn quiet small"
           id="tip-link"
@@ -94,7 +96,9 @@
             Large files use a lot of memory. If the page reloads mid-way, convert a few files at a
             time.
           </li>
-          <li>Tap <strong>Save</strong> on each file, then choose where to keep it in Files.</li>
+          <li>
+            Tap <strong>Download PSD</strong> on each file, then choose where to keep it in Files.
+          </li>
         </ul>
       </section>
 

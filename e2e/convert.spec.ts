@@ -9,9 +9,9 @@ test.describe('converting a file', () => {
     const row = converter.row('page18.art')
 
     await expect(row.status).toHaveText('Ready: 4 layers (1 hidden, 1 text), 64×48, 0.0 MB')
-    await expect(row.save).toHaveAttribute('download', 'page18.psd')
+    await expect(row.downloadPsd).toHaveAttribute('download', 'page18.psd')
 
-    const download = await row.download(row.save)
+    const download = await row.download(row.downloadPsd)
     expect(download.suggestedFilename()).toBe('page18.psd')
     const psd = decodePsd(new Uint8Array(await readFile(await download.path())))
     const art = sampleArt()
@@ -23,8 +23,8 @@ test.describe('converting a file', () => {
   test('converts several files in the order they were chosen', async ({ converter, artFile }) => {
     await converter.choose([await artFile('a.art'), await artFile('b.art')])
     await expect(converter.fileList.getByRole('listitem')).toHaveCount(2)
-    await expect(converter.row('a.art').save).toBeVisible()
-    await expect(converter.row('b.art').save).toBeVisible()
+    await expect(converter.row('a.art').downloadPsd).toBeVisible()
+    await expect(converter.row('b.art').downloadPsd).toBeVisible()
   })
 
   test('never sends anything over the network', async ({
@@ -34,8 +34,8 @@ test.describe('converting a file', () => {
   }) => {
     await converter.choose([await artFile('private.art')])
     const row = converter.row('private.art')
-    await expect(row.save).toBeVisible()
-    await row.download(row.save)
+    await expect(row.downloadPsd).toBeVisible()
+    await row.download(row.downloadPsd)
     expect(requestsAfterLoad.filter((url) => !url.startsWith('blob:'))).toEqual([])
   })
 })
@@ -50,8 +50,8 @@ test.describe('files the converter cannot fully reproduce', () => {
       'The file has 1 layer mask. Masks are not carried over yet, so masked areas will show.',
       'Layer "Background" uses blend mode #3, which was written as Normal. Colours may look different.',
     ])
-    await expect(row.save).toHaveCount(0)
-    await expect(row.saveAnyway).toHaveAttribute('download', 'masked.psd')
+    await expect(row.downloadPsd).toHaveCount(0)
+    await expect(row.downloadAnyway).toHaveAttribute('download', 'masked.psd')
     await expect(row.reportOnGitHub).toHaveAttribute(
       'href',
       /github\.com\/Weborg-Consulting\/art-to-psd\/issues\/new\?title=File\+converted\+with\+warnings/,
@@ -62,20 +62,29 @@ test.describe('files the converter cannot fully reproduce', () => {
     )
   })
 
-  test('Save all leaves files with warnings for the person to save', async ({
+  test('Download all leaves files with warnings for the person to check', async ({
     converter,
     artFile,
     page,
   }) => {
     await converter.choose([await artFile('clean.art'), await artFile('warned.art', warnedArt())])
-    await expect(converter.row('clean.art').save).toBeVisible()
-    await expect(converter.row('warned.art').saveAnyway).toBeVisible()
+    await expect(converter.row('clean.art').downloadPsd).toBeVisible()
+    await expect(converter.row('warned.art').downloadAnyway).toBeVisible()
 
     const downloads: string[] = []
     page.on('download', (d) => downloads.push(d.suggestedFilename()))
-    const [first] = await Promise.all([page.waitForEvent('download'), converter.saveAll.click()])
+    await expect(converter.downloadAll).toHaveText('Download all (1)')
+    await expect(converter.downloadAllNote).toHaveText(
+      '1 with warnings is left for you to check and download one by one.',
+    )
+    const [first] = await Promise.all([
+      page.waitForEvent('download'),
+      converter.downloadAll.click(),
+    ])
     expect(first.suggestedFilename()).toBe('clean.psd')
     expect(downloads).toEqual(['clean.psd'])
+    await expect(converter.row('clean.art').downloaded).toBeVisible()
+    await expect(converter.row('warned.art').downloadAnyway).toBeVisible()
   })
 })
 
@@ -86,7 +95,7 @@ test.describe('files that cannot be converted', () => {
     ])
     const row = converter.row('notes.art')
     await expect(row.status).toHaveText('Not an .art file (unrecognised header).')
-    await expect(row.save).toHaveCount(0)
+    await expect(row.downloadPsd).toHaveCount(0)
     await expect(row.reportOnGitHub).toHaveAttribute('href', /title=File\+didn%27t\+convert/)
     await expect(row.emailReport).toHaveAttribute('href', /^mailto:arthur@weborg\.consulting\?/)
   })
@@ -105,10 +114,10 @@ test.describe('the page', () => {
 
   test('Clear list removes every file', async ({ converter, artFile }) => {
     await converter.choose([await artFile('one.art')])
-    await expect(converter.row('one.art').save).toBeVisible()
+    await expect(converter.row('one.art').downloadPsd).toBeVisible()
     await converter.clearList.click()
     await expect(converter.fileList.getByRole('listitem')).toHaveCount(0)
-    await expect(converter.saveAll).toBeHidden()
+    await expect(converter.downloadAll).toBeHidden()
     await expect(converter.tipCard).toBeHidden()
   })
 })
@@ -119,7 +128,7 @@ test.describe('supporting the tool', () => {
   test('asks for a coffee only once a file has converted', async ({ converter, artFile }) => {
     await expect(converter.tipCard).toBeHidden()
     await converter.choose([await artFile('rescued.art')])
-    await expect(converter.row('rescued.art').save).toBeVisible()
+    await expect(converter.row('rescued.art').downloadPsd).toBeVisible()
 
     await expect(converter.tipCard).toBeVisible()
     await expect(converter.tipLink).toHaveAttribute('href', KOFI)
@@ -128,7 +137,7 @@ test.describe('supporting the tool', () => {
     await expect(converter.tipCard).toContainText(
       'If it saved you time or gave you peace of mind, a coffee is always appreciated and never expected.',
     )
-    // The tip must never compete with Save: it uses the quiet outline style.
+    // The tip must never compete with Download PSD: it uses the quiet outline style.
     await expect(converter.tipLink).toHaveClass(/\bquiet\b/)
   })
 
@@ -149,7 +158,7 @@ test.describe('reporting a file that converted but looks wrong', () => {
   test('offers GitHub and email on every converted file', async ({ converter, artFile }) => {
     await converter.choose([await artFile('clean.art')])
     const row = converter.row('clean.art')
-    await expect(row.save).toBeVisible()
+    await expect(row.downloadPsd).toBeVisible()
     await expect(row.looksWrong).toBeVisible()
     await expect(row.reportOnGitHub).toHaveAttribute('href', /title=PSD\+doesn%27t\+look\+right/)
     await expect(row.emailReport).toHaveAttribute(
@@ -209,6 +218,31 @@ test.describe('files the page refuses', () => {
 
   test('accepts a .artstudio file and names the PSD after it', async ({ converter, artFile }) => {
     await converter.choose([await artFile('Drawing.artstudio')])
-    await expect(converter.row('Drawing.artstudio').save).toHaveAttribute('download', 'Drawing.psd')
+    await expect(converter.row('Drawing.artstudio').downloadPsd).toHaveAttribute(
+      'download',
+      'Drawing.psd',
+    )
+  })
+})
+
+test.describe('download states', () => {
+  test('a downloaded file says so and can be downloaded again', async ({ converter, artFile }) => {
+    await converter.choose([await artFile('page18.art')])
+    const row = converter.row('page18.art')
+    await row.download(row.downloadPsd)
+    await expect(row.downloaded).toBeVisible()
+    await expect(row.downloaded).toHaveAttribute('title', 'Download again')
+    const again = await row.download(row.downloaded)
+    expect(again.suggestedFilename()).toBe('page18.psd')
+  })
+
+  test('Download all is unavailable until a clean file is ready', async ({
+    converter,
+    artFile,
+  }) => {
+    await converter.choose([await artFile('warned.art', warnedArt())])
+    await expect(converter.row('warned.art').downloadAnyway).toBeVisible()
+    await expect(converter.downloadAll).toBeDisabled()
+    await expect(converter.downloadAll).toHaveText('Download all')
   })
 })

@@ -114,6 +114,31 @@ h1 {
   padding: 7px 14px;
   font-size: 15px;
 }
+.btn.download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.btn .icon {
+  display: inline-flex;
+}
+/* After a download: quiet, so it no longer calls for attention, but still tappable. */
+.btn.download.done {
+  background: transparent;
+  color: var(--ok);
+  border: 1px solid var(--line);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.actions-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
 .btn.quiet {
   background: transparent;
   color: var(--accent);
