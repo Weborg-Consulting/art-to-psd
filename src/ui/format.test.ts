@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { ConversionInfo } from '../convert'
 import { ArtError, RejectedFileError, UnsupportedError } from '../art/errors'
+import { INCOMPLETE, NOT_ART } from '../art/messages'
 import {
   ARTSTUDIO_NOT_SUPPORTED,
+  convertingStatus,
+  downloadAllState,
+  UNEXPECTED,
   failureStatus,
   formatMB,
   psdFileName,
@@ -80,33 +84,31 @@ describe('statuses', () => {
   })
 
   it('invites a .artstudio file that is not in the .art layout instead of erroring', () => {
-    const error = new ArtError('Not an .art file (unrecognised header).')
+    const error = new ArtError(NOT_ART)
     expect(failureStatus(error, 'Drawing.artstudio')).toBe(ARTSTUDIO_NOT_SUPPORTED)
     expect(failureStatus(error, 'Drawing.ARTSTUDIO')).toBe(ARTSTUDIO_NOT_SUPPORTED)
-    expect(failureStatus(error, 'Drawing.art')).toBe('Not an .art file (unrecognised header).')
+    expect(failureStatus(error, 'Drawing.art')).toBe(NOT_ART)
   })
 
   it('still rejects a program named .artstudio', () => {
     expect(failureStatus(new RejectedFileError('This is a program.'), 'x.artstudio')).toBe(
-      'Rejected: This is a program.',
+      'Skipped: This is a program.',
     )
   })
 
   it('marks a refused file as rejected', () => {
     expect(failureStatus(new RejectedFileError('This is a program.'))).toBe(
-      'Rejected: This is a program.',
+      'Skipped: This is a program.',
     )
   })
 
   it('shows an unreadable-file message as it is', () => {
-    expect(failureStatus(new ArtError('File is truncated.'))).toBe('File is truncated.')
+    expect(failureStatus(new ArtError(INCOMPLETE))).toBe(INCOMPLETE)
   })
 
   it('marks anything else as unexpected', () => {
-    expect(failureStatus(new TypeError('x is undefined'))).toBe(
-      'Something went wrong: x is undefined',
-    )
-    expect(failureStatus('plain string')).toBe('Something went wrong: plain string')
+    expect(failureStatus(new TypeError('x is undefined'))).toBe(UNEXPECTED)
+    expect(failureStatus('plain string')).toBe(UNEXPECTED)
   })
 })
 
@@ -150,14 +152,17 @@ describe('reportUrl', () => {
 
 describe('wrongTypeStatus', () => {
   it.each([
-    ['setup.exe', 'Rejected: only .art and .artstudio files can be converted (this one is .exe).'],
+    [
+      'setup.exe',
+      'Skipped: only .art and .artstudio drawings can be converted (this one is .exe).',
+    ],
     [
       'notes',
-      'Rejected: only .art and .artstudio files can be converted (this one is no extension).',
+      'Skipped: only .art and .artstudio drawings can be converted (this one is no extension).',
     ],
     [
       '.hidden',
-      'Rejected: only .art and .artstudio files can be converted (this one is no extension).',
+      'Skipped: only .art and .artstudio drawings can be converted (this one is no extension).',
     ],
   ])('explains %s', (name, want) => {
     expect(wrongTypeStatus(name)).toBe(want)
@@ -205,5 +210,35 @@ describe('reportEmailUrl', () => {
     expect(body).toContain('Tap the paperclip in this email and choose the .art file from Files.')
     expect(body).toContain('Use Mail Drop?')
     expect(body).toContain('Browser: UA/1')
+  })
+})
+
+describe('convertingStatus', () => {
+  it.each([
+    [0, 13, 'Converting… layer 1 of 13'],
+    [12, 13, 'Converting… layer 13 of 13'],
+    [13, 13, 'Converting…'],
+    [0, 0, 'Converting…'],
+  ])('%d of %d done -> %s', (done, total, want) => {
+    expect(convertingStatus(done, total)).toBe(want)
+  })
+})
+
+describe('downloadAllState', () => {
+  it('counts the clean files it will download', () => {
+    expect(downloadAllState(3, 0)).toEqual({ label: 'Download all (3)', disabled: false, note: '' })
+  })
+
+  it('says how many files with warnings it leaves out', () => {
+    expect(downloadAllState(2, 1).note).toBe(
+      '1 with warnings is left for you to check and download one by one.',
+    )
+    expect(downloadAllState(2, 3).note).toBe(
+      '3 with warnings are left for you to check and download one by one.',
+    )
+  })
+
+  it('is disabled when there is nothing clean to download', () => {
+    expect(downloadAllState(0, 2)).toMatchObject({ label: 'Download all', disabled: true })
   })
 })

@@ -5,6 +5,8 @@ import { hasAllowedExtension } from '../art/filetype'
 import { KOFI_URL, REPO_URL, REPORT_EMAIL } from './config'
 import {
   ARTSTUDIO_NOT_SUPPORTED,
+  convertingStatus,
+  downloadAllState,
   failureStatus,
   psdFileName,
   readyStatus,
@@ -30,9 +32,15 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-/** "Report on GitHub" and "Email it to us", with the report details prefilled. */
+/** "Email it to us" and "Report on GitHub", with the report details prefilled. */
 function reportLinks(report: Report, className: string): HTMLAnchorElement[] {
+  // Email first: most artists have no GitHub account.
   return [
+    el('a', {
+      className,
+      href: reportEmailUrl(REPORT_EMAIL, report, navigator.userAgent),
+      textContent: 'Email it to us',
+    }),
     el('a', {
       className,
       href: reportUrl(REPO_URL, report, navigator.userAgent),
@@ -40,21 +48,44 @@ function reportLinks(report: Report, className: string): HTMLAnchorElement[] {
       rel: 'noopener',
       textContent: 'Report on GitHub',
     }),
-    el('a', {
-      className,
-      href: reportEmailUrl(REPORT_EMAIL, report, navigator.userAgent),
-      textContent: 'Email it to us',
-    }),
   ]
 }
 
-function saveLink(file: File, psd: Blob, label: string): HTMLAnchorElement {
-  return el('a', {
-    className: 'btn small',
+// Static, trusted markup for the two button icons; aria-hidden, as the words
+// beside them carry the meaning.
+const ICON_DOWNLOAD =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>'
+const ICON_DONE =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
+
+function setLabel(a: HTMLAnchorElement, icon: string, text: string): void {
+  const glyph = el('span', { className: 'icon' })
+  glyph.innerHTML = icon
+  a.replaceChildren(glyph, el('span', { textContent: text }))
+}
+
+/** Once tapped, the button says so, and stays tappable to download again. */
+function markDownloaded(a: HTMLAnchorElement): void {
+  a.dataset.downloaded = 'true'
+  a.classList.add('done')
+  a.title = 'Download again'
+  setLabel(a, ICON_DONE, 'Downloaded')
+  // On a phone the download is easy to lose; say where it went, once.
+  const hint = document.querySelector<HTMLElement>('#download-hint')
+  if (hint) hint.hidden = false
+}
+
+function downloadLink(file: File, psd: Blob, label: string): HTMLAnchorElement {
+  const a = el('a', {
+    className: 'btn small download',
     href: URL.createObjectURL(psd),
     download: psdFileName(file.name),
-    textContent: label,
   })
+  setLabel(a, ICON_DOWNLOAD, label)
+  a.addEventListener('click', () => {
+    markDownloaded(a)
+  })
+  return a
 }
 
 function newRow(file: File): Row {
@@ -62,7 +93,7 @@ function newRow(file: File): Row {
     'li',
     { className: 'file' },
     el('div', { className: 'top' }, el('span', { className: 'name', textContent: file.name })),
-    el('p', { className: 'status', role: 'status', textContent: 'Waiting' }),
+    el('p', { className: 'status', role: 'status', textContent: 'Waiting…' }),
     el('progress', { max: 1, value: 0 }),
   )
   item.setAttribute('aria-label', file.name)
@@ -75,13 +106,13 @@ function showReady(row: Row, psd: Blob, info: ConversionInfo): void {
     status.textContent = readyStatus(info, psd.size)
     status.classList.add('ok')
   }
-  row.item.querySelector('.top')?.append(saveLink(row.file, psd, 'Save'))
+  row.item.querySelector('.top')?.append(downloadLink(row.file, psd, 'Download PSD'))
   const links = reportLinks({ kind: 'looks-wrong', info }, 'textlink')
   row.item.append(
     el(
       'p',
       { className: 'looks-wrong' },
-      'Something look wrong? ',
+      'Does something look wrong? ',
       links[0] ?? '',
       ' or ',
       links[1] ?? '',
@@ -95,12 +126,12 @@ function showWarned(row: Row, psd: Blob, info: ConversionInfo): void {
     status.textContent = warnedStatus(info, psd.size)
     status.classList.add('warn')
   }
-  const save = saveLink(row.file, psd, 'Save anyway')
+  const save = downloadLink(row.file, psd, 'Download anyway')
   save.dataset.warned = 'true'
   const list = el('ul', {}, ...info.warnings.map((w) => el('li', { textContent: w })))
   const advice = el('p', {
     textContent:
-      "Open the PSD to check it. If it isn't right, please report it so the converter can learn this file's features.",
+      "Check the PSD. If something's off, send us the file and we'll work on supporting it.",
   })
   const reports = reportLinks({ kind: 'warning', info }, 'btn quiet small')
   const actions = el('div', { className: 'row' }, save, ...reports)
@@ -142,8 +173,9 @@ async function convertRow(row: Row): Promise<boolean> {
   if (status) status.textContent = 'Converting…'
   try {
     const { psd, info } = await convert(row.file, {
-      onProgress: (f) => {
-        if (progress) progress.value = f
+      onProgress: (p) => {
+        if (progress) progress.value = p.fraction
+        if (status) status.textContent = convertingStatus(p.layersDone, p.layers)
       },
     })
     if (info.warnings.length) showWarned(row, psd, info)
@@ -157,13 +189,46 @@ async function convertRow(row: Row): Promise<boolean> {
   }
 }
 
+/** Keep "Download all" in step with the list: its count, and what it skips. */
+function refreshDownloadAll(list: HTMLElement, button: HTMLButtonElement, note: HTMLElement): void {
+  const ready = list.querySelectorAll('a[download]:not([data-warned])').length
+  const warned = list.querySelectorAll('a[download][data-warned]').length
+  const state = downloadAllState(ready, warned)
+  button.textContent = state.label
+  button.disabled = state.disabled
+  note.textContent = state.note
+  note.hidden = state.note === ''
+}
+
+function wireDrop(drop: HTMLElement, add: (files: Iterable<File>) => void): void {
+  drop.addEventListener('dragover', (e) => {
+    e.preventDefault()
+    drop.classList.add('over')
+  })
+  drop.addEventListener('dragleave', () => {
+    drop.classList.remove('over')
+  })
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault()
+    drop.classList.remove('over')
+    add(e.dataTransfer?.files ?? [])
+  })
+}
+
 export function mountApp(): void {
   const picker = document.querySelector<HTMLInputElement>('#picker')
   const drop = document.querySelector<HTMLElement>('#drop')
   const list = document.querySelector<HTMLUListElement>('#files')
   const actions = document.querySelector<HTMLElement>('#actions')
   const tip = document.querySelector<HTMLElement>('#tip')
-  if (!picker || !drop || !list || !actions || !tip) throw new Error('Page markup is missing')
+  const downloadAll = document.querySelector<HTMLButtonElement>('#download-all')
+  const downloadAllNote = document.querySelector<HTMLElement>('#download-all-note')
+  if (!picker || !drop || !list || !actions || !tip || !downloadAll || !downloadAllNote) {
+    throw new Error('Page markup is missing')
+  }
+  const refresh = (): void => {
+    refreshDownloadAll(list, downloadAll, downloadAllNote)
+  }
   for (const link of document.querySelectorAll<HTMLAnchorElement>('#tip-link, #footer-tip')) {
     link.href = KOFI_URL
   }
@@ -176,6 +241,7 @@ export function mountApp(): void {
     for (let row = queue.shift(); row; row = queue.shift()) {
       // Ask for a coffee only once something has actually been rescued.
       if (await convertRow(row)) tip.hidden = false
+      refresh()
     }
     running = false
   }
@@ -190,6 +256,7 @@ export function mountApp(): void {
       }
     }
     actions.hidden = list.children.length === 0
+    refresh()
     void run()
   }
 
@@ -197,21 +264,10 @@ export function mountApp(): void {
     add(picker.files ?? [])
     picker.value = ''
   })
-  drop.addEventListener('dragover', (e) => {
-    e.preventDefault()
-    drop.classList.add('over')
-  })
-  drop.addEventListener('dragleave', () => {
-    drop.classList.remove('over')
-  })
-  drop.addEventListener('drop', (e) => {
-    e.preventDefault()
-    drop.classList.remove('over')
-    add(e.dataTransfer?.files ?? [])
-  })
+  wireDrop(drop, add)
 
-  document.querySelector('#save-all')?.addEventListener('click', () => {
-    // Files with warnings are left for the person to save one by one.
+  downloadAll.addEventListener('click', () => {
+    // Files with warnings are left for the person to check one by one.
     list.querySelectorAll<HTMLAnchorElement>('a[download]:not([data-warned])').forEach((a) => {
       a.click()
     })
@@ -224,6 +280,7 @@ export function mountApp(): void {
     list.replaceChildren()
     actions.hidden = true
     tip.hidden = true
+    refresh()
   })
   document.querySelector('#source')?.setAttribute('href', `${REPO_URL}/issues/new`)
   document.querySelector('#footer-email')?.setAttribute('href', `mailto:${REPORT_EMAIL}`)

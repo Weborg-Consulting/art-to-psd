@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { convert } from '../../src/convert'
+import { convert, type Progress } from '../../src/convert'
 import { ArtError, RejectedFileError, UnsupportedError } from '../../src/art/errors'
+import { NOT_ART, blendWarning } from '../../src/art/messages'
 import {
   buildArt,
   layerPixels,
@@ -12,7 +13,7 @@ import { expectedComposite } from '../fixtures/expected'
 import { decodePsd } from '../support/read-psd'
 
 async function convertFixture(art: FixtureArt, compression: 'rle' | 'raw' = 'rle') {
-  const progress: number[] = []
+  const progress: Progress[] = []
   const result = await convert(new Blob([buildArt(art) as BlobPart]), {
     compression,
     onProgress: (f) => progress.push(f),
@@ -66,9 +67,17 @@ describe('convert', () => {
     })
   })
 
-  it('reports progress after each layer, ending at 1', async () => {
+  it('reports progress after each layer, weighted by size, ending at 1', async () => {
     const { progress } = await convertFixture(sampleArt())
-    expect(progress).toEqual([0.2, 0.4, 0.6, 0.8, 1])
+    expect(progress.map((p) => p.layersDone)).toEqual([1, 2, 3, 4, 4])
+    expect(progress.every((p) => p.layers === 4)).toBe(true)
+    const fractions = progress.map((p) => p.fraction)
+    expect(fractions.at(-1)).toBe(1)
+    fractions.slice(1).forEach((f, i) => {
+      expect(f).toBeGreaterThan(fractions[i] ?? 0)
+    })
+    // The full-canvas background is most of the work, so it moves the bar most.
+    expect(fractions[0]).toBeGreaterThan(0.5)
   })
 
   it('compresses mostly-empty layers far below their raw size', async () => {
@@ -83,7 +92,7 @@ describe('convert', () => {
     const { info, decoded } = await convertFixture(art)
     expect(info.warnings).toEqual([
       'The file has 1 layer mask. Masks are not carried over yet, so masked areas will show.',
-      'Layer "Background" uses blend mode #3, which was written as Normal. Colours may look different.',
+      blendWarning('Background'),
     ])
     expect(info.blendModes).toEqual([3, 0])
     expect(decoded.layers[0]?.rgba).toEqual(art.layers[0] && layerPixels(art.layers[0]))
@@ -106,7 +115,7 @@ describe('convert rejects files it cannot read', () => {
 
   it('a file that is not .art', async () => {
     await expect(convert(blob(new TextEncoder().encode('not an art file')))).rejects.toThrow(
-      'Not an .art file (unrecognised header).',
+      NOT_ART,
     )
   })
 
@@ -119,7 +128,7 @@ describe('convert rejects files it cannot read', () => {
   })
 
   it('a file too small to have a header', async () => {
-    await expect(convert(blob(new Uint8Array(3)))).rejects.toThrow('Not an .art file (too small).')
+    await expect(convert(blob(new Uint8Array(3)))).rejects.toThrow(NOT_ART)
   })
 
   it('a file cut off part-way through a layer', async () => {

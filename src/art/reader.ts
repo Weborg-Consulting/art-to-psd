@@ -3,6 +3,7 @@
 
 import { ArtError, RejectedFileError } from './errors'
 import { SIGNATURE_BYTES, looksExecutable } from './filetype'
+import { INCOMPLETE, NOT_ART, PROGRAM, UNREADABLE_SETTINGS } from './messages'
 import {
   CHUNK_HEADER_BYTES,
   CHUNK_PIXELS,
@@ -25,21 +26,21 @@ export interface ArtDocument {
 }
 
 async function readBytes(blob: Blob, start: number, length: number): Promise<Uint8Array> {
-  if (start + length > blob.size) throw new ArtError('File is truncated.')
+  if (start + length > blob.size) throw new ArtError(INCOMPLETE)
   return new Uint8Array(await blob.slice(start, start + length).arrayBuffer())
 }
 
 async function readSettings(blob: Blob): Promise<{ meta: PlistDict; end: number }> {
   const head = await readBytes(blob, 0, Math.min(blob.size, HEADER_BYTES))
   if (looksExecutable(head.subarray(0, SIGNATURE_BYTES))) {
-    throw new RejectedFileError('This is a program, not a drawing. It was not opened.')
+    throw new RejectedFileError(PROGRAM)
   }
-  if (blob.size < HEADER_BYTES) throw new ArtError('Not an .art file (too small).')
+  if (blob.size < HEADER_BYTES) throw new ArtError(NOT_ART)
   const length = parseFileHeader(head)
   const xml = new TextDecoder('utf-8').decode(await readBytes(blob, HEADER_BYTES, length))
   const meta = parsePlist(xml)
   if (typeof meta !== 'object' || Array.isArray(meta)) {
-    throw new ArtError('The settings block is not a dictionary.')
+    throw new ArtError(UNREADABLE_SETTINGS)
   }
   return { meta, end: HEADER_BYTES + length }
 }
@@ -49,7 +50,7 @@ async function findPixelChunks(blob: Blob, from: number): Promise<PixelChunk[]> 
   for (let o = from; o < blob.size;) {
     const { type, length } = parseChunkHeader(await readBytes(blob, o, CHUNK_HEADER_BYTES))
     const offset = o + CHUNK_HEADER_BYTES
-    if (offset + length > blob.size) throw new ArtError('File is truncated.')
+    if (offset + length > blob.size) throw new ArtError(INCOMPLETE)
     if (type === CHUNK_PIXELS) chunks.push({ offset, length })
     o = offset + length
   }
