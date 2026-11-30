@@ -22,6 +22,12 @@ If a file doesn't convert, or the PSD looks wrong, please
 [open an issue](https://github.com/Weborg-Consulting/art-to-psd/issues/new). Attaching the file
 (zipped) helps most, but only if you're happy to share it.
 
+## Support
+
+The converter is free, with no ads. If it rescued your artwork, you can
+[buy me a coffee on Ko-fi](https://ko-fi.com/weborg). The page links to Ko-fi with a plain link;
+no Ko-fi script is loaded, so the "nothing is uploaded" promise still holds.
+
 ## The .art format
 
 Worked out from real files; integers are little-endian.

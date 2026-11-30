@@ -103,5 +103,33 @@ test.describe('the page', () => {
     await converter.clearList.click()
     await expect(converter.fileList.getByRole('listitem')).toHaveCount(0)
     await expect(converter.saveAll).toBeHidden()
+    await expect(converter.tipCard).toBeHidden()
+  })
+})
+
+test.describe('supporting the tool', () => {
+  const KOFI = 'https://ko-fi.com/weborg'
+
+  test('asks for a coffee only once a file has converted', async ({ converter, artFile }) => {
+    await expect(converter.tipCard).toBeHidden()
+    await converter.choose([await artFile('rescued.art')])
+    await expect(converter.row('rescued.art').save).toBeVisible()
+
+    await expect(converter.tipCard).toBeVisible()
+    await expect(converter.tipLink).toHaveAttribute('href', KOFI)
+    await expect(converter.tipLink).toHaveAttribute('target', '_blank')
+    await expect(converter.tipLink).toHaveAttribute('rel', 'noopener')
+  })
+
+  test('does not ask after a file fails to convert', async ({ converter, rawFile }) => {
+    await converter.choose([
+      await rawFile('broken.art', new TextEncoder().encode('This is a text file, not a drawing.')),
+    ])
+    await expect(converter.row('broken.art').report).toBeVisible()
+    await expect(converter.tipCard).toBeHidden()
+  })
+
+  test('links to Ko-fi from the footer', async ({ converter }) => {
+    await expect(converter.footerTipLink).toHaveAttribute('href', KOFI)
   })
 })

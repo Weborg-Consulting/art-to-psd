@@ -1,7 +1,7 @@
 // The DOM edge: wires the page to the converter. Text comes from ./format.
 
 import { convert, type ConversionInfo } from '../convert'
-import { REPO_URL } from './config'
+import { KOFI_URL, REPO_URL } from './config'
 import {
   failureStatus,
   psdFileName,
@@ -94,7 +94,8 @@ function showFailed(row: Row, error: unknown): void {
   console.error(row.file.name, error)
 }
 
-async function convertRow(row: Row): Promise<void> {
+/** Convert one file; true when a PSD was produced (with or without warnings). */
+async function convertRow(row: Row): Promise<boolean> {
   const progress = row.item.querySelector('progress')
   const status = row.item.querySelector('.status')
   if (status) status.textContent = 'Converting…'
@@ -106,8 +107,10 @@ async function convertRow(row: Row): Promise<void> {
     })
     if (info.warnings.length) showWarned(row, psd, info)
     else showReady(row, psd, info)
+    return true
   } catch (error) {
     showFailed(row, error)
+    return false
   } finally {
     progress?.remove()
   }
@@ -118,14 +121,21 @@ export function mountApp(): void {
   const drop = document.querySelector<HTMLElement>('#drop')
   const list = document.querySelector<HTMLUListElement>('#files')
   const actions = document.querySelector<HTMLElement>('#actions')
-  if (!picker || !drop || !list || !actions) throw new Error('Page markup is missing')
+  const tip = document.querySelector<HTMLElement>('#tip')
+  if (!picker || !drop || !list || !actions || !tip) throw new Error('Page markup is missing')
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('#tip-link, #footer-tip')) {
+    link.href = KOFI_URL
+  }
 
   const queue: Row[] = []
   let running = false
   const run = async (): Promise<void> => {
     if (running) return
     running = true
-    for (let row = queue.shift(); row; row = queue.shift()) await convertRow(row)
+    for (let row = queue.shift(); row; row = queue.shift()) {
+      // Ask for a coffee only once something has actually been rescued.
+      if (await convertRow(row)) tip.hidden = false
+    }
     running = false
   }
   const add = (files: Iterable<File>): void => {
@@ -168,6 +178,7 @@ export function mountApp(): void {
     queue.length = 0
     list.replaceChildren()
     actions.hidden = true
+    tip.hidden = true
   })
   document.querySelector<HTMLAnchorElement>('#source')?.setAttribute('href', REPO_URL)
 }

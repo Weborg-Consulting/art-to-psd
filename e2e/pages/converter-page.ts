@@ -33,6 +33,9 @@ export class ConverterPage {
   readonly saveAll: Locator
   readonly clearList: Locator
   readonly sourceLink: Locator
+  readonly tipCard: Locator
+  readonly tipLink: Locator
+  readonly footerTipLink: Locator
 
   constructor(readonly page: Page) {
     this.heading = page.getByRole('heading', { level: 1 })
@@ -42,6 +45,9 @@ export class ConverterPage {
     this.saveAll = page.getByRole('button', { name: 'Save all' })
     this.clearList = page.getByRole('button', { name: 'Clear list' })
     this.sourceLink = page.getByRole('link', { name: 'Report it on GitHub' })
+    this.tipCard = page.getByRole('complementary', { name: 'Support this tool' })
+    this.tipLink = this.tipCard.getByRole('link', { name: '☕ Buy me a coffee on Ko-fi' })
+    this.footerTipLink = page.getByRole('link', { name: '☕ Buy me a coffee', exact: true })
   }
 
   async goto(): Promise<void> {
