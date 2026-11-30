@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import { convert } from '../../src/convert'
+import { ArtError, UnsupportedError } from '../../src/art/errors'
+import {
+  buildArt,
+  layerPixels,
+  sampleArt,
+  warnedArt,
+  type FixtureArt,
+} from '../fixtures/art-builder'
+import { expectedComposite } from '../fixtures/expected'
+import { decodePsd } from '../support/read-psd'
+
+async function convertFixture(art: FixtureArt, compression: 'rle' | 'raw' = 'rle') {
+  const progress: number[] = []
+  const result = await convert(new Blob([buildArt(art) as BlobPart]), {
+    compression,
+    onProgress: (f) => progress.push(f),
+  })
+  const decoded = decodePsd(new Uint8Array(await result.psd.arrayBuffer()))
+  return { ...result, decoded, progress }
+}
+
+describe('convert', () => {
+  it.each(['rle', 'raw'] as const)(
+    'reproduces every layer exactly with %s compression',
+    async (compression) => {
+      const art = sampleArt()
+      const { decoded } = await convertFixture(art, compression)
+      expect([decoded.width, decoded.height]).toEqual([64, 48])
+      expect(decoded.layers).toHaveLength(art.layers.length)
+      decoded.layers.forEach((got, i) => {
+        const want = art.layers[i]
+        if (!want) throw new Error('missing fixture layer')
+        expect(got).toMatchObject({
+          name: want.name,
+          left: want.left,
+          top: want.top,
+          width: want.width,
+          height: want.height,
+          hidden: want.visible === false,
+        })
+        expect(got.opacity).toBeCloseTo(want.opacity ?? 1, 2)
+        expect(got.rgba).toEqual(layerPixels(want))
+      })
+    },
+  )
+
+  it('writes a flattened image that matches an independent composite', async () => {
+    const art = sampleArt()
+    const { decoded } = await convertFixture(art)
+    expect(decoded.merged).toEqual(expectedComposite(art))
+  })
+
+  it('reports layer counts, hidden and text layers, and no warnings', async () => {
+    const { info } = await convertFixture(sampleArt())
+    expect(info).toEqual({
+      width: 64,
+      height: 48,
+      layers: 4,
+      hidden: 1,
+      text: 1,
+      warnings: [],
+      blendModes: [0],
+      masks: 0,
+    })
+  })
+
+  it('reports progress after each layer, ending at 1', async () => {
+    const { progress } = await convertFixture(sampleArt())
+    expect(progress).toEqual([0.2, 0.4, 0.6, 0.8, 1])
+  })
+
+  it('compresses mostly-empty layers far below their raw size', async () => {
+    const art = sampleArt()
+    const rle = (await convertFixture(art, 'rle')).psd.size
+    const raw = (await convertFixture(art, 'raw')).psd.size
+    expect(rle).toBeLessThan(raw * 0.6)
+  })
+
+  it('still converts a file with a mask and a non-Normal blend, with warnings', async () => {
+    const art = warnedArt()
+    const { info, decoded } = await convertFixture(art)
+    expect(info.warnings).toEqual([
+      'The file has 1 layer mask. Masks are not carried over yet, so masked areas will show.',
+      'Layer "Background" uses blend mode #3, which was written as Normal. Colours may look different.',
+    ])
+    expect(info.blendModes).toEqual([3, 0])
+    expect(decoded.layers[0]?.rgba).toEqual(art.layers[0] && layerPixels(art.layers[0]))
+  })
+
+  it('converts a layer with an empty content rectangle', async () => {
+    const art: FixtureArt = {
+      width: 4,
+      height: 4,
+      layers: [{ name: 'Empty', left: 0, top: 0, width: 0, height: 0, pixel: () => [0, 0, 0, 0] }],
+    }
+    const { decoded } = await convertFixture(art)
+    expect(decoded.layers[0]).toMatchObject({ name: 'Empty', width: 0, height: 0 })
+    expect(decoded.merged).toEqual(new Uint8Array(4 * 4 * 3).fill(255))
+  })
+})
+
+describe('convert rejects files it cannot read', () => {
+  const blob = (bytes: Uint8Array): Blob => new Blob([bytes as BlobPart])
+
+  it('a file that is not .art', async () => {
+    await expect(convert(blob(new TextEncoder().encode('not an art file')))).rejects.toThrow(
+      'Not an .art file (unrecognised header).',
+    )
+  })
+
+  it('a file too small to have a header', async () => {
+    await expect(convert(blob(new Uint8Array(3)))).rejects.toThrow('Not an .art file (too small).')
+  })
+
+  it('a file cut off part-way through a layer', async () => {
+    const full = buildArt(sampleArt())
+    await expect(convert(blob(full.subarray(0, full.length - 100)))).rejects.toThrow(ArtError)
+  })
+
+  it('a canvas too large for PSD', async () => {
+    const art: FixtureArt = { width: 40_000, height: 10, layers: [] }
+    await expect(convert(blob(buildArt(art)))).rejects.toThrow(UnsupportedError)
+  })
+})

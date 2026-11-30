@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Cancel stale PR runs; never cancel a main run mid-deploy.
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
+
+# Every job runs on the org's self-hosted runners. One job per test level, each
+# named for what it holds, so every run shows how many tests of each kind passed.
+jobs:
+  static:
+    name: static analysis (lint, format, types, commits)
+    runs-on: [self-hosted]
+    steps:
+      - name: Clean root-owned files left by a cancelled system-test run
+        run: docker run --rm -v "$PWD":/w alpine:3.20 sh -c 'rm -rf /w/test-results /w/playwright-report' || true
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Commitlint (Conventional Commits on the PR range)
+        if: github.event_name == 'pull_request'
+        run: npx commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+
+  unit:
+    name: unit tests
+    runs-on: [self-hosted]
+    steps:
+      - name: Clean root-owned files left by a cancelled system-test run
+        run: docker run --rm -v "$PWD":/w alpine:3.20 sh -c 'rm -rf /w/test-results /w/playwright-report' || true
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --project unit --coverage
+
+  integration:
+    name: integration tests
+    runs-on: [self-hosted]
+    steps:
+      - name: Clean root-owned files left by a cancelled system-test run
+        run: docker run --rm -v "$PWD":/w alpine:3.20 sh -c 'rm -rf /w/test-results /w/playwright-report' || true
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:integration
+
+  system:
+    name: system tests (Playwright, Chromium + WebKit)
+    runs-on: [self-hosted]
+    # Playwright's image carries both browsers and their system libraries.
+    # Keep its version in step with @playwright/test in package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run test:system
+        env:
+          CI: 'true'
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+      - name: Hand the workspace back to the runner user
+        # The container runs as root; root-owned files would break the next checkout.
+        if: always()
+        run: chown -R "$(stat -c '%u:%g' "$GITHUB_WORKSPACE")" "$GITHUB_WORKSPACE"
+
+  deploy:
+    name: deploy to GitHub Pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [static, unit, integration, system]
+    runs-on: [self-hosted]
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Clean root-owned files left by a cancelled system-test run
+        run: docker run --rm -v "$PWD":/w alpine:3.20 sh -c 'rm -rf /w/test-results /w/playwright-report' || true
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

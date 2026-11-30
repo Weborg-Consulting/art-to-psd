@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>.art to PSD</title>
+    <meta
+      name="description"
+      content="Convert layered .art drawing files to Photoshop PSD in your browser. Nothing is uploaded."
+    />
+  </head>
+  <body>
+    <main>
+      <h1>.art to layered PSD</h1>
+      <p class="lede">
+        Turn layered <strong>.art</strong> drawing files into Photoshop <strong>.psd</strong> files,
+        keeping every layer.
+      </p>
+
+      <div class="privacy">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <rect x="4" y="11" width="16" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+        <span>
+          Your artwork never leaves your device. Conversion happens in this browser tab; nothing is
+          uploaded.
+        </span>
+      </div>
+
+      <label class="drop" id="drop">
+        <span class="btn">Choose .art files</span>
+        <input type="file" id="picker" multiple />
+        <p>On iPhone or iPad this opens the Files app. You can pick several at once.</p>
+      </label>
+
+      <ul class="files" id="files" aria-label="Files"></ul>
+      <div class="actions" id="actions" hidden>
+        <button
+          class="btn quiet small"
+          id="save-all"
+          type="button"
+          title="Files with warnings are skipped; save those one by one"
+        >
+          Save all
+        </button>
+        <button class="btn quiet small" id="clear" type="button">Clear list</button>
+      </div>
+
+      <section class="notes">
+        <h2>What comes across</h2>
+        <ul>
+          <li>
+            Every layer, with its name, position, opacity and visibility (hidden layers stay
+            hidden).
+          </li>
+          <li>A flattened preview, so Finder, Files and Preview show the picture.</li>
+        </ul>
+        <h2>What doesn't</h2>
+        <ul>
+          <li>Text layers arrive as pictures of the text. They look right but can't be retyped.</li>
+          <li>
+            Layer masks, and blend modes other than Normal, aren't carried over yet. Those files
+            still convert, with a warning, so you can check the result and report it if it's wrong.
+          </li>
+        </ul>
+        <h2>On iPhone</h2>
+        <ul>
+          <li>
+            Large files use a lot of memory. If the page reloads mid-way, convert a few files at a
+            time.
+          </li>
+          <li>Tap <strong>Save</strong> on each file, then choose where to keep it in Files.</li>
+        </ul>
+      </section>
+
+      <footer>
+        Free and open source. Something didn't convert?
+        <a id="source" href="https://github.com/Weborg-Consulting/art-to-psd">Report it on GitHub</a
+        >.
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

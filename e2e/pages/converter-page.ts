@@ -1,0 +1,58 @@
+import type { Download, Locator, Page } from '@playwright/test'
+
+/** One converted (or failed) file in the list. */
+export class FileRow {
+  readonly status: Locator
+  readonly save: Locator
+  readonly saveAnyway: Locator
+  readonly report: Locator
+  readonly warnings: Locator
+
+  constructor(readonly root: Locator) {
+    this.status = root.getByRole('status')
+    this.save = root.getByRole('link', { name: 'Save', exact: true })
+    this.saveAnyway = root.getByRole('link', { name: 'Save anyway' })
+    this.report = root.getByRole('link', { name: 'Report this file' })
+    this.warnings = root.getByRole('group').getByRole('listitem')
+  }
+
+  /** Click a save link and return the resulting download. */
+  async download(link: Locator): Promise<Download> {
+    const page = this.root.page()
+    const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
+    return download
+  }
+}
+
+/** The converter page: choosing files, the file list and the list actions. */
+export class ConverterPage {
+  readonly heading: Locator
+  readonly privacyNote: Locator
+  readonly picker: Locator
+  readonly fileList: Locator
+  readonly saveAll: Locator
+  readonly clearList: Locator
+  readonly sourceLink: Locator
+
+  constructor(readonly page: Page) {
+    this.heading = page.getByRole('heading', { level: 1 })
+    this.privacyNote = page.getByText('Your artwork never leaves your device.')
+    this.picker = page.locator('input[type=file]')
+    this.fileList = page.getByRole('list', { name: 'Files' })
+    this.saveAll = page.getByRole('button', { name: 'Save all' })
+    this.clearList = page.getByRole('button', { name: 'Clear list' })
+    this.sourceLink = page.getByRole('link', { name: 'Report it on GitHub' })
+  }
+
+  async goto(): Promise<void> {
+    await this.page.goto('./')
+  }
+
+  async choose(paths: string[]): Promise<void> {
+    await this.picker.setInputFiles(paths)
+  }
+
+  row(fileName: string): FileRow {
+    return new FileRow(this.fileList.getByRole('listitem', { name: fileName, exact: true }))
+  }
+}
