@@ -3,8 +3,15 @@
 
 import type { ConversionInfo } from '../convert'
 
+/** Shown for a file whose name isn't .art or .artstudio; it is never read. */
+export function wrongTypeStatus(fileName: string): string {
+  const dot = fileName.lastIndexOf('.')
+  const ext = dot > 0 ? fileName.slice(dot) : 'no extension'
+  return `Rejected: only .art and .artstudio files can be converted (this one is ${ext}).`
+}
+
 export function psdFileName(artName: string): string {
-  return artName.replace(/\.art$/i, '') + '.psd'
+  return artName.replace(/\.(art|artstudio)$/i, '') + '.psd'
 }
 
 export function formatMB(bytes: number): string {
@@ -32,9 +39,19 @@ export function warnedStatus(info: ConversionInfo, bytes: number): string {
   return `Converted with ${what}: ${summary(info, bytes)}`
 }
 
-/** The message for a failed conversion, by error type. */
-export function failureStatus(error: unknown): string {
+export const ARTSTUDIO_NOT_SUPPORTED =
+  "Artstudio Pro (.artstudio) files aren't supported yet. If you'd like them to be, send one in and we'll take a look."
+
+/**
+ * The message for a failed conversion, by error type. A .artstudio file that
+ * isn't in the .art layout gets an invitation rather than an error: the format
+ * isn't supported, but samples are welcome.
+ */
+export function failureStatus(error: unknown, fileName = ''): string {
   if (error instanceof Error) {
+    const unreadable = error.name === 'ArtError'
+    if (unreadable && /\.artstudio$/i.test(fileName)) return ARTSTUDIO_NOT_SUPPORTED
+    if (error.name === 'RejectedFileError') return `Rejected: ${error.message}`
     if (error.name === 'UnsupportedError') return `Can't convert: ${error.message}`
     if (error.name === 'ArtError') return error.message
     return `Something went wrong: ${error.message}`
@@ -42,31 +59,60 @@ export function failureStatus(error: unknown): string {
   return `Something went wrong: ${String(error)}`
 }
 
-export type Report = { kind: 'warning'; info: ConversionInfo } | { kind: 'error'; message: string }
+export type Report =
+  | { kind: 'warning'; info: ConversionInfo }
+  | { kind: 'looks-wrong'; info: ConversionInfo }
+  | { kind: 'error'; message: string }
 
-function reportBody(report: Report, userAgent: string): string {
-  const lines = ['**What happened**', '']
-  if (report.kind === 'error') {
-    lines.push(`Conversion failed: \`${report.message}\``)
-  } else {
-    const { info } = report
-    lines.push('Converted with warnings:', ...info.warnings.map((w) => `- ${w}`), '')
-    lines.push(
-      `Layers: ${info.layers}, size ${info.width}×${info.height}, ` +
-        `blend modes: ${info.blendModes.join(', ')}, masks: ${info.masks}`,
-    )
-  }
-  lines.push(
+export function reportTitle(report: Report): string {
+  if (report.kind === 'error') return "File didn't convert"
+  if (report.kind === 'warning') return 'File converted with warnings'
+  return "PSD doesn't look right"
+}
+
+/** Plain-text lines describing what happened, shared by both report forms. */
+export function whatHappened(report: Report): string[] {
+  if (report.kind === 'error') return [`Conversion failed: ${report.message}`]
+  const { info } = report
+  const facts =
+    `Layers: ${info.layers}, size ${info.width}×${info.height}, ` +
+    `blend modes: ${info.blendModes.join(', ')}, masks: ${info.masks}`
+  if (report.kind === 'looks-wrong') return ['Converted without warnings, but:', facts]
+  return ['Converted with warnings:', ...info.warnings.map((w) => `- ${w}`), '', facts]
+}
+
+const SHARE_LINK = 'a link to it from iCloud, Dropbox or Google Drive'
+
+function issueBody(report: Report, userAgent: string): string {
+  return [
+    '**What happened**',
+    '',
+    ...whatHappened(report),
     '',
     '**What looks wrong in the PSD?**',
     '',
     '',
     '**The file**',
-    "If you're happy to share it, attach the .art file (zip it first; GitHub allows up to 25 MB) or paste a link to it. It helps a lot.",
+    `If you're happy to share it, attach the .art file (zip it first; GitHub allows up to 25 MB) or paste ${SHARE_LINK}. It helps a lot.`,
     '',
     `<sub>Browser: ${userAgent}</sub>`,
-  )
-  return lines.join('\n')
+  ].join('\n')
+}
+
+function emailBody(report: Report, userAgent: string): string {
+  return [
+    'What happened:',
+    ...whatHappened(report),
+    '',
+    'What looks wrong in the PSD?',
+    '',
+    '',
+    'The file (if you are happy to share it):',
+    'Tap the paperclip in this email and choose the .art file from Files.',
+    'If the file is big, your iPhone or iPad will ask "Use Mail Drop?". Tap it and Mail sends a download link for you.',
+    '',
+    `Browser: ${userAgent}`,
+  ].join('\n')
 }
 
 /**
@@ -74,7 +120,21 @@ function reportBody(report: Report, userAgent: string): string {
  * the person reads it before posting and chooses whether to attach the file.
  */
 export function reportUrl(repo: string, report: Report, userAgent: string): string {
-  const title = report.kind === 'error' ? "File didn't convert" : 'File converted with warnings'
-  const query = new URLSearchParams({ title, body: reportBody(report, userAgent) })
+  const query = new URLSearchParams({
+    title: reportTitle(report),
+    body: issueBody(report, userAgent),
+  })
   return `${repo}/issues/new?${query.toString()}`
+}
+
+/**
+ * A mailto: link with the same details, for people without a GitHub account.
+ * Encoded with encodeURIComponent: mail apps show a "+" from form encoding literally.
+ */
+export function reportEmailUrl(address: string, report: Report, userAgent: string): string {
+  const subject = `art-to-psd: ${reportTitle(report)}`
+  return (
+    `mailto:${address}?subject=${encodeURIComponent(subject)}` +
+    `&body=${encodeURIComponent(emailBody(report, userAgent))}`
+  )
 }

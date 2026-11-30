@@ -5,14 +5,18 @@ export class FileRow {
   readonly status: Locator
   readonly save: Locator
   readonly saveAnyway: Locator
-  readonly report: Locator
+  readonly reportOnGitHub: Locator
+  readonly emailReport: Locator
+  readonly looksWrong: Locator
   readonly warnings: Locator
 
   constructor(readonly root: Locator) {
     this.status = root.getByRole('status')
     this.save = root.getByRole('link', { name: 'Save', exact: true })
     this.saveAnyway = root.getByRole('link', { name: 'Save anyway' })
-    this.report = root.getByRole('link', { name: 'Report this file' })
+    this.reportOnGitHub = root.getByRole('link', { name: 'Report on GitHub' })
+    this.emailReport = root.getByRole('link', { name: 'Email it to us' })
+    this.looksWrong = root.getByText('Something look wrong?')
     this.warnings = root.getByRole('group').getByRole('listitem')
   }
 
@@ -33,6 +37,10 @@ export class ConverterPage {
   readonly saveAll: Locator
   readonly clearList: Locator
   readonly sourceLink: Locator
+  readonly tipCard: Locator
+  readonly tipLink: Locator
+  readonly footerTipLink: Locator
+  readonly footerEmail: Locator
 
   constructor(readonly page: Page) {
     this.heading = page.getByRole('heading', { level: 1 })
@@ -42,6 +50,10 @@ export class ConverterPage {
     this.saveAll = page.getByRole('button', { name: 'Save all' })
     this.clearList = page.getByRole('button', { name: 'Clear list' })
     this.sourceLink = page.getByRole('link', { name: 'Report it on GitHub' })
+    this.tipCard = page.getByRole('complementary', { name: 'Support this tool' })
+    this.tipLink = this.tipCard.getByRole('link', { name: '☕ Buy me a coffee on Ko-fi' })
+    this.footerEmail = page.getByRole('link', { name: 'email arthur@weborg.consulting' })
+    this.footerTipLink = page.getByRole('link', { name: '☕ Buy me a coffee', exact: true })
   }
 
   async goto(): Promise<void> {

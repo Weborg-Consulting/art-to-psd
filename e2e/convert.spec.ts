@@ -52,9 +52,13 @@ test.describe('files the converter cannot fully reproduce', () => {
     ])
     await expect(row.save).toHaveCount(0)
     await expect(row.saveAnyway).toHaveAttribute('download', 'masked.psd')
-    await expect(row.report).toHaveAttribute(
+    await expect(row.reportOnGitHub).toHaveAttribute(
       'href',
       /github\.com\/Weborg-Consulting\/art-to-psd\/issues\/new\?title=File\+converted\+with\+warnings/,
+    )
+    await expect(row.emailReport).toHaveAttribute(
+      'href',
+      /^mailto:arthur@weborg\.consulting\?subject=art-to-psd%3A%20File%20converted%20with%20warnings/,
     )
   })
 
@@ -83,7 +87,8 @@ test.describe('files that cannot be converted', () => {
     const row = converter.row('notes.art')
     await expect(row.status).toHaveText('Not an .art file (unrecognised header).')
     await expect(row.save).toHaveCount(0)
-    await expect(row.report).toHaveAttribute('href', /title=File\+didn%27t\+convert/)
+    await expect(row.reportOnGitHub).toHaveAttribute('href', /title=File\+didn%27t\+convert/)
+    await expect(row.emailReport).toHaveAttribute('href', /^mailto:arthur@weborg\.consulting\?/)
   })
 })
 
@@ -93,8 +98,9 @@ test.describe('the page', () => {
     await expect(converter.privacyNote).toBeVisible()
     await expect(converter.sourceLink).toHaveAttribute(
       'href',
-      'https://github.com/Weborg-Consulting/art-to-psd',
+      'https://github.com/Weborg-Consulting/art-to-psd/issues/new',
     )
+    await expect(converter.footerEmail).toHaveAttribute('href', 'mailto:arthur@weborg.consulting')
   })
 
   test('Clear list removes every file', async ({ converter, artFile }) => {
@@ -103,5 +109,101 @@ test.describe('the page', () => {
     await converter.clearList.click()
     await expect(converter.fileList.getByRole('listitem')).toHaveCount(0)
     await expect(converter.saveAll).toBeHidden()
+    await expect(converter.tipCard).toBeHidden()
+  })
+})
+
+test.describe('supporting the tool', () => {
+  const KOFI = 'https://ko-fi.com/weborg'
+
+  test('asks for a coffee only once a file has converted', async ({ converter, artFile }) => {
+    await expect(converter.tipCard).toBeHidden()
+    await converter.choose([await artFile('rescued.art')])
+    await expect(converter.row('rescued.art').save).toBeVisible()
+
+    await expect(converter.tipCard).toBeVisible()
+    await expect(converter.tipLink).toHaveAttribute('href', KOFI)
+    await expect(converter.tipLink).toHaveAttribute('target', '_blank')
+    await expect(converter.tipLink).toHaveAttribute('rel', 'noopener')
+  })
+
+  test('does not ask after a file fails to convert', async ({ converter, rawFile }) => {
+    await converter.choose([
+      await rawFile('broken.art', new TextEncoder().encode('This is a text file, not a drawing.')),
+    ])
+    await expect(converter.row('broken.art').reportOnGitHub).toBeVisible()
+    await expect(converter.tipCard).toBeHidden()
+  })
+
+  test('links to Ko-fi from the footer', async ({ converter }) => {
+    await expect(converter.footerTipLink).toHaveAttribute('href', KOFI)
+  })
+})
+
+test.describe('reporting a file that converted but looks wrong', () => {
+  test('offers GitHub and email on every converted file', async ({ converter, artFile }) => {
+    await converter.choose([await artFile('clean.art')])
+    const row = converter.row('clean.art')
+    await expect(row.save).toBeVisible()
+    await expect(row.looksWrong).toBeVisible()
+    await expect(row.reportOnGitHub).toHaveAttribute('href', /title=PSD\+doesn%27t\+look\+right/)
+    await expect(row.emailReport).toHaveAttribute(
+      'href',
+      /^mailto:arthur@weborg\.consulting\?subject=art-to-psd%3A%20PSD%20doesn't%20look%20right/,
+    )
+  })
+})
+
+test.describe('files the page refuses', () => {
+  test('rejects anything not .art or .artstudio without reading it', async ({
+    converter,
+    rawFile,
+  }) => {
+    await converter.choose([await rawFile('setup.exe', new Uint8Array([0x4d, 0x5a]))])
+    const row = converter.row('setup.exe')
+    await expect(row.status).toHaveText(
+      'Rejected: only .art and .artstudio files can be converted (this one is .exe).',
+    )
+    await expect(row.reportOnGitHub).toHaveCount(0)
+    await expect(row.emailReport).toHaveCount(0)
+    await expect(converter.tipCard).toBeHidden()
+  })
+
+  test('rejects a program renamed to .art and asks for no report', async ({
+    converter,
+    rawFile,
+  }) => {
+    await converter.choose([
+      await rawFile('innocent.art', new TextEncoder().encode('#!/bin/sh\necho hi\n')),
+    ])
+    const row = converter.row('innocent.art')
+    await expect(row.status).toHaveText(
+      'Rejected: This is a program, not a drawing. It was not opened.',
+    )
+    await expect(row.reportOnGitHub).toHaveCount(0)
+    await expect(row.emailReport).toHaveCount(0)
+  })
+
+  test('welcomes a .artstudio file it cannot read, with ways to send it in', async ({
+    converter,
+    rawFile,
+  }) => {
+    await converter.choose([
+      await rawFile(
+        'Comic.artstudio',
+        new Uint8Array([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      ),
+    ])
+    const row = converter.row('Comic.artstudio')
+    await expect(row.status).toHaveText(
+      "Artstudio Pro (.artstudio) files aren't supported yet. If you'd like them to be, send one in and we'll take a look.",
+    )
+    await expect(row.reportOnGitHub).toBeVisible()
+    await expect(row.emailReport).toBeVisible()
+  })
+
+  test('accepts a .artstudio file and names the PSD after it', async ({ converter, artFile }) => {
+    await converter.choose([await artFile('Drawing.artstudio')])
+    await expect(converter.row('Drawing.artstudio').save).toHaveAttribute('download', 'Drawing.psd')
   })
 })

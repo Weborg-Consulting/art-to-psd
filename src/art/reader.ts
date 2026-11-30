@@ -1,7 +1,8 @@
 // The I/O edge for .art input: reads only the bytes it needs from a Blob, so a
 // 150 MB file never sits in memory whole. Every decision is in ./layout.
 
-import { ArtError } from './errors'
+import { ArtError, RejectedFileError } from './errors'
+import { SIGNATURE_BYTES, looksExecutable } from './filetype'
 import {
   CHUNK_HEADER_BYTES,
   CHUNK_PIXELS,
@@ -29,8 +30,12 @@ async function readBytes(blob: Blob, start: number, length: number): Promise<Uin
 }
 
 async function readSettings(blob: Blob): Promise<{ meta: PlistDict; end: number }> {
+  const head = await readBytes(blob, 0, Math.min(blob.size, HEADER_BYTES))
+  if (looksExecutable(head.subarray(0, SIGNATURE_BYTES))) {
+    throw new RejectedFileError('This is a program, not a drawing. It was not opened.')
+  }
   if (blob.size < HEADER_BYTES) throw new ArtError('Not an .art file (too small).')
-  const length = parseFileHeader(await readBytes(blob, 0, HEADER_BYTES))
+  const length = parseFileHeader(head)
   const xml = new TextDecoder('utf-8').decode(await readBytes(blob, HEADER_BYTES, length))
   const meta = parsePlist(xml)
   if (typeof meta !== 'object' || Array.isArray(meta)) {

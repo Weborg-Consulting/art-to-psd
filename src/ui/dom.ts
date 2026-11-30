@@ -1,11 +1,15 @@
 // The DOM edge: wires the page to the converter. Text comes from ./format.
 
 import { convert, type ConversionInfo } from '../convert'
-import { REPO_URL } from './config'
+import { hasAllowedExtension } from '../art/filetype'
+import { KOFI_URL, REPO_URL, REPORT_EMAIL } from './config'
 import {
+  ARTSTUDIO_NOT_SUPPORTED,
   failureStatus,
   psdFileName,
   readyStatus,
+  reportEmailUrl,
+  wrongTypeStatus,
   reportUrl,
   warnedStatus,
   type Report,
@@ -26,14 +30,22 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-function reportLink(report: Report): HTMLAnchorElement {
-  return el('a', {
-    className: 'btn quiet small',
-    href: reportUrl(REPO_URL, report, navigator.userAgent),
-    target: '_blank',
-    rel: 'noopener',
-    textContent: 'Report this file',
-  })
+/** "Report on GitHub" and "Email it to us", with the report details prefilled. */
+function reportLinks(report: Report, className: string): HTMLAnchorElement[] {
+  return [
+    el('a', {
+      className,
+      href: reportUrl(REPO_URL, report, navigator.userAgent),
+      target: '_blank',
+      rel: 'noopener',
+      textContent: 'Report on GitHub',
+    }),
+    el('a', {
+      className,
+      href: reportEmailUrl(REPORT_EMAIL, report, navigator.userAgent),
+      textContent: 'Email it to us',
+    }),
+  ]
 }
 
 function saveLink(file: File, psd: Blob, label: string): HTMLAnchorElement {
@@ -64,6 +76,17 @@ function showReady(row: Row, psd: Blob, info: ConversionInfo): void {
     status.classList.add('ok')
   }
   row.item.querySelector('.top')?.append(saveLink(row.file, psd, 'Save'))
+  const links = reportLinks({ kind: 'looks-wrong', info }, 'textlink')
+  row.item.append(
+    el(
+      'p',
+      { className: 'looks-wrong' },
+      'Something look wrong? ',
+      links[0] ?? '',
+      ' or ',
+      links[1] ?? '',
+    ),
+  )
 }
 
 function showWarned(row: Row, psd: Blob, info: ConversionInfo): void {
@@ -79,22 +102,41 @@ function showWarned(row: Row, psd: Blob, info: ConversionInfo): void {
     textContent:
       "Open the PSD to check it. If it isn't right, please report it so the converter can learn this file's features.",
   })
-  const actions = el('div', { className: 'row' }, save, reportLink({ kind: 'warning', info }))
+  const reports = reportLinks({ kind: 'warning', info }, 'btn quiet small')
+  const actions = el('div', { className: 'row' }, save, ...reports)
   row.item.append(el('div', { className: 'warnbox', role: 'group' }, list, advice, actions))
 }
 
 function showFailed(row: Row, error: unknown): void {
   const status = row.item.querySelector('.status')
   if (status) {
-    status.textContent = failureStatus(error)
-    status.classList.add('err')
+    const message = failureStatus(error, row.file.name)
+    status.textContent = message
+    // An unsupported .artstudio file is an invitation, not an error.
+    status.classList.add(message === ARTSTUDIO_NOT_SUPPORTED ? 'warn' : 'err')
   }
+  // Rejected files (wrong type, executables) get no report links: nobody should
+  // be prompted to send one in.
+  if (error instanceof Error && error.name === 'RejectedFileError') return
   const message = error instanceof Error ? error.message : String(error)
-  row.item.append(el('div', { className: 'row' }, reportLink({ kind: 'error', message })))
+  row.item.append(
+    el('div', { className: 'row' }, ...reportLinks({ kind: 'error', message }, 'btn quiet small')),
+  )
   console.error(row.file.name, error)
 }
 
-async function convertRow(row: Row): Promise<void> {
+/** Refuse a file by its name alone; its contents are never read. */
+function rejectRow(row: Row): void {
+  const status = row.item.querySelector('.status')
+  if (status) {
+    status.textContent = wrongTypeStatus(row.file.name)
+    status.classList.add('err')
+  }
+  row.item.querySelector('progress')?.remove()
+}
+
+/** Convert one file; true when a PSD was produced (with or without warnings). */
+async function convertRow(row: Row): Promise<boolean> {
   const progress = row.item.querySelector('progress')
   const status = row.item.querySelector('.status')
   if (status) status.textContent = 'Converting…'
@@ -106,8 +148,10 @@ async function convertRow(row: Row): Promise<void> {
     })
     if (info.warnings.length) showWarned(row, psd, info)
     else showReady(row, psd, info)
+    return true
   } catch (error) {
     showFailed(row, error)
+    return false
   } finally {
     progress?.remove()
   }
@@ -118,21 +162,32 @@ export function mountApp(): void {
   const drop = document.querySelector<HTMLElement>('#drop')
   const list = document.querySelector<HTMLUListElement>('#files')
   const actions = document.querySelector<HTMLElement>('#actions')
-  if (!picker || !drop || !list || !actions) throw new Error('Page markup is missing')
+  const tip = document.querySelector<HTMLElement>('#tip')
+  if (!picker || !drop || !list || !actions || !tip) throw new Error('Page markup is missing')
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('#tip-link, #footer-tip')) {
+    link.href = KOFI_URL
+  }
 
   const queue: Row[] = []
   let running = false
   const run = async (): Promise<void> => {
     if (running) return
     running = true
-    for (let row = queue.shift(); row; row = queue.shift()) await convertRow(row)
+    for (let row = queue.shift(); row; row = queue.shift()) {
+      // Ask for a coffee only once something has actually been rescued.
+      if (await convertRow(row)) tip.hidden = false
+    }
     running = false
   }
   const add = (files: Iterable<File>): void => {
     for (const file of files) {
       const row = newRow(file)
       list.append(row.item)
-      queue.push(row)
+      if (hasAllowedExtension(file.name)) {
+        queue.push(row)
+      } else {
+        rejectRow(row)
+      }
     }
     actions.hidden = list.children.length === 0
     void run()
@@ -168,6 +223,8 @@ export function mountApp(): void {
     queue.length = 0
     list.replaceChildren()
     actions.hidden = true
+    tip.hidden = true
   })
-  document.querySelector<HTMLAnchorElement>('#source')?.setAttribute('href', REPO_URL)
+  document.querySelector('#source')?.setAttribute('href', `${REPO_URL}/issues/new`)
+  document.querySelector('#footer-email')?.setAttribute('href', `mailto:${REPORT_EMAIL}`)
 }

@@ -163,6 +163,11 @@ ul.files {
   margin-top: 8px;
   accent-color: var(--accent);
 }
+.looks-wrong {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
 .warnbox {
   margin-top: 10px;
   padding: 10px 12px;
@@ -195,6 +200,20 @@ ul.files {
 }
 .actions[hidden] {
   display: none;
+}
+.tip {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.tip[hidden] {
+  display: none;
+}
+.tip p {
+  margin: 0 0 12px;
+  font-size: 15px;
 }
 section.notes {
   margin-top: 36px;
