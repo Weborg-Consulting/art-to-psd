@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ArtError, UnsupportedError } from './errors'
+import { NOT_ART, UNMATCHED_DATA, blendWarning, layerUnreadable } from './messages'
 import {
   canvasSize,
   contentRect,
@@ -25,12 +26,12 @@ describe('parseFileHeader', () => {
     ['wrong magic', [0x89, 0x50, 0x4e, 0x47, ...le32(1), ...le32(10)]],
     ['too short', [0, 0, 0, 0x40]],
   ])('rejects a file with %s', (_why, bytes) => {
-    expect(() => parseFileHeader(new Uint8Array(bytes))).toThrow(/unrecognised header/)
+    expect(() => parseFileHeader(new Uint8Array(bytes))).toThrow(NOT_ART)
   })
 
   it('rejects a file whose first block is not the settings block', () => {
     const bytes = new Uint8Array([0, 0, 0, 0x40, ...le32(3), ...le32(10)])
-    expect(() => parseFileHeader(bytes)).toThrow(/no settings block/)
+    expect(() => parseFileHeader(bytes)).toThrow(NOT_ART)
   })
 })
 
@@ -97,9 +98,7 @@ describe('warnings', () => {
   })
 
   it('names the layer and mode for a non-Normal blend', () => {
-    expect(layerWarnings('Shade', { blending: 3 }, false)).toEqual([
-      'Layer "Shade" uses blend mode #3, which was written as Normal. Colours may look different.',
-    ])
+    expect(layerWarnings('Shade', { blending: 3 }, false)).toEqual([blendWarning('Shade')])
   })
 
   it('reports a layer mask once per layer when the file does not count masks', () => {
@@ -120,8 +119,8 @@ describe('warnings', () => {
   it.each([
     [0, 0, []],
     [1, 1, []],
-    [1, 0, ["1 block of image data didn't match any layer and was left out."]],
-    [3, 1, ["3 blocks of image data didn't match any layer and were left out."]],
+    [1, 0, [UNMATCHED_DATA]],
+    [3, 1, [UNMATCHED_DATA]],
   ])('reports %d unmatched blocks with %d masks', (unmatched, masks, want) => {
     expect(unmatchedWarning(unmatched, masks)).toEqual(want)
   })
@@ -163,9 +162,7 @@ describe('planLayers', () => {
       { offset: 40, length: 7 },
     ])
     expect(plan.layers[0]?.offset).toBe(20)
-    expect(plan.warnings).toEqual([
-      "2 blocks of image data didn't match any layer and were left out.",
-    ])
+    expect(plan.warnings).toEqual([UNMATCHED_DATA])
   })
 
   it('treats unmatched blocks as the masks the file declares', () => {
@@ -179,9 +176,7 @@ describe('planLayers', () => {
 
   it('fails when a layer has no block of the right size', () => {
     const meta: PlistDict = { layers: { layer1: layer('Lost', 3, 3) } }
-    expect(() => planLayers(meta, [{ offset: 0, length: 4 }])).toThrow(
-      'Couldn\'t find the pixels for layer "Lost".',
-    )
+    expect(() => planLayers(meta, [{ offset: 0, length: 4 }])).toThrow(layerUnreadable('Lost'))
   })
 
   it('accepts an empty layer whose block is empty', () => {

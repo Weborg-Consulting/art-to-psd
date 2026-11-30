@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ArtError } from './errors'
+import { UNREADABLE_SETTINGS } from './messages'
 import { parsePlist, tokenize, unescapeXml } from './plist'
 
 const wrap = (body: string): string =>
@@ -75,7 +76,7 @@ describe('parsePlist', () => {
   })
 
   it('rejects element types it does not know', () => {
-    expect(() => parsePlist(wrap('<blob>1</blob>'))).toThrow(/Unexpected <blob>/)
+    expect(() => parsePlist(wrap('<blob>1</blob>'))).toThrow(UNREADABLE_SETTINGS)
   })
 
   it('rejects an empty document', () => {

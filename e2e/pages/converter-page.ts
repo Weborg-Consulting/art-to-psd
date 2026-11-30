@@ -18,7 +18,7 @@ export class FileRow {
     this.downloaded = root.getByRole('link', { name: 'Downloaded', exact: true })
     this.reportOnGitHub = root.getByRole('link', { name: 'Report on GitHub' })
     this.emailReport = root.getByRole('link', { name: 'Email it to us' })
-    this.looksWrong = root.getByText('Something look wrong?')
+    this.looksWrong = root.getByText('Does something look wrong?')
     this.warnings = root.getByRole('group').getByRole('listitem')
   }
 
@@ -47,16 +47,16 @@ export class ConverterPage {
 
   constructor(readonly page: Page) {
     this.heading = page.getByRole('heading', { level: 1 })
-    this.privacyNote = page.getByText('Your artwork never leaves your device.')
+    this.privacyNote = page.getByText('Your drawings never leave your device.')
     this.picker = page.locator('input[type=file]')
     this.fileList = page.getByRole('list', { name: 'Files' })
     this.downloadAll = page.getByRole('button', { name: /^Download all/ })
     this.downloadAllNote = page.getByRole('status', { name: 'Files left out of Download all' })
     this.clearList = page.getByRole('button', { name: 'Clear list' })
-    this.sourceLink = page.getByRole('link', { name: 'Report it on GitHub' })
+    this.sourceLink = page.getByRole('link', { name: 'report it on GitHub' })
     this.tipCard = page.getByRole('complementary', { name: 'Support this tool' })
     this.tipLink = this.tipCard.getByRole('link', { name: '☕ Ko-fi' })
-    this.footerEmail = page.getByRole('link', { name: 'email arthur@weborg.consulting' })
+    this.footerEmail = page.getByRole('link', { name: 'Email arthur@weborg.consulting' })
     this.footerTipLink = page.getByRole('link', { name: '☕ Buy me a coffee', exact: true })
   }
 

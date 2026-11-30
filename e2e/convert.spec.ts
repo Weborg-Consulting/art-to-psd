@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { layerPixels, sampleArt, warnedArt } from '../tests/fixtures/art-builder'
 import { decodePsd } from '../tests/support/read-psd'
+import { NOT_ART, PROGRAM, blendWarning } from '../src/art/messages'
 import { expect, test } from './support/test'
 
 test.describe('converting a file', () => {
@@ -48,7 +49,7 @@ test.describe('files the converter cannot fully reproduce', () => {
     await expect(row.status).toHaveText(/^Converted with 2 warnings: 4 layers/)
     await expect(row.warnings).toHaveText([
       'The file has 1 layer mask. Masks are not carried over yet, so masked areas will show.',
-      'Layer "Background" uses blend mode #3, which was written as Normal. Colours may look different.',
+      blendWarning('Background'),
     ])
     await expect(row.downloadPsd).toHaveCount(0)
     await expect(row.downloadAnyway).toHaveAttribute('download', 'masked.psd')
@@ -94,7 +95,7 @@ test.describe('files that cannot be converted', () => {
       await rawFile('notes.art', new TextEncoder().encode('This is a text file, not a drawing.')),
     ])
     const row = converter.row('notes.art')
-    await expect(row.status).toHaveText('Not an .art file (unrecognised header).')
+    await expect(row.status).toHaveText(NOT_ART)
     await expect(row.downloadPsd).toHaveCount(0)
     await expect(row.reportOnGitHub).toHaveAttribute('href', /title=File\+didn%27t\+convert/)
     await expect(row.emailReport).toHaveAttribute('href', /^mailto:arthur@weborg\.consulting\?/)
@@ -103,7 +104,9 @@ test.describe('files that cannot be converted', () => {
 
 test.describe('the page', () => {
   test('states the privacy promise and links to the source', async ({ converter }) => {
-    await expect(converter.heading).toHaveText('.art to layered PSD')
+    await expect(converter.heading).toHaveText(
+      'Open your .art drawings in Photoshop, with every layer',
+    )
     await expect(converter.privacyNote).toBeVisible()
     await expect(converter.sourceLink).toHaveAttribute(
       'href',
@@ -176,7 +179,7 @@ test.describe('files the page refuses', () => {
     await converter.choose([await rawFile('setup.exe', new Uint8Array([0x4d, 0x5a]))])
     const row = converter.row('setup.exe')
     await expect(row.status).toHaveText(
-      'Rejected: only .art and .artstudio files can be converted (this one is .exe).',
+      'Skipped: only .art and .artstudio drawings can be converted (this one is .exe).',
     )
     await expect(row.reportOnGitHub).toHaveCount(0)
     await expect(row.emailReport).toHaveCount(0)
@@ -191,9 +194,7 @@ test.describe('files the page refuses', () => {
       await rawFile('innocent.art', new TextEncoder().encode('#!/bin/sh\necho hi\n')),
     ])
     const row = converter.row('innocent.art')
-    await expect(row.status).toHaveText(
-      'Rejected: This is a program, not a drawing. It was not opened.',
-    )
+    await expect(row.status).toHaveText(`Skipped: ${PROGRAM}`)
     await expect(row.reportOnGitHub).toHaveCount(0)
     await expect(row.emailReport).toHaveCount(0)
   })
@@ -244,5 +245,31 @@ test.describe('download states', () => {
     await expect(converter.row('warned.art').downloadAnyway).toBeVisible()
     await expect(converter.downloadAll).toBeDisabled()
     await expect(converter.downloadAll).toHaveText('Download all')
+  })
+})
+
+test.describe('helping people find their download', () => {
+  test('says where downloads go after the first one', async ({ converter, artFile, page }) => {
+    const hint = page.getByText('On iPhone and iPad, downloaded files are in the Files app')
+    await converter.choose([await artFile('page18.art')])
+    const row = converter.row('page18.art')
+    await expect(hint).toBeHidden()
+    await row.download(row.downloadPsd)
+    await expect(hint).toBeVisible()
+  })
+
+  test('lists email before GitHub, since most artists have no GitHub account', async ({
+    converter,
+    artFile,
+  }) => {
+    await converter.choose([await artFile('clean.art')])
+    const links = converter.row('clean.art').root.getByRole('link')
+    await expect(links).toHaveText(['Download PSD', 'Email it to us', 'Report on GitHub'])
+  })
+
+  test('says the page is not affiliated with ArtStudio', async ({ converter }) => {
+    await expect(
+      converter.page.getByText('Not affiliated with ArtStudio or its makers.'),
+    ).toBeVisible()
   })
 })

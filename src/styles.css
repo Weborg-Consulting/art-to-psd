@@ -255,6 +255,14 @@ section.notes ul {
 section.notes li {
   margin: 4px 0;
 }
+.hint {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+footer p {
+  margin: 0 0 6px;
+}
 footer {
   margin-top: 36px;
   color: var(--muted);

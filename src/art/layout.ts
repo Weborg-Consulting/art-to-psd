@@ -9,6 +9,14 @@
 //                                          cropped to the layer's content rectangle
 
 import { ArtError, UnsupportedError } from './errors'
+import {
+  CANVAS_MISSING,
+  NOT_ART,
+  UNMATCHED_DATA,
+  blendWarning,
+  layerUnreadable,
+  tooLarge,
+} from './messages'
 import type { PlistDict, PlistValue } from './plist'
 
 export const MAGIC = [0x00, 0x00, 0x00, 0x40] as const
@@ -50,10 +58,10 @@ export interface LayerPlan {
 /** Check the 12-byte file header; return the settings block's length. */
 export function parseFileHeader(bytes: Uint8Array): number {
   if (bytes.length < HEADER_BYTES || MAGIC.some((b, i) => bytes[i] !== b)) {
-    throw new ArtError('Not an .art file (unrecognised header).')
+    throw new ArtError(NOT_ART)
   }
   const { type, length } = parseChunkHeader(bytes.subarray(4, 12))
-  if (type !== CHUNK_SETTINGS) throw new ArtError('Not an .art file (no settings block).')
+  if (type !== CHUNK_SETTINGS) throw new ArtError(NOT_ART)
   return length
 }
 
@@ -75,13 +83,13 @@ export function canvasSize(meta: PlistDict): { width: number; height: number } {
   const width = meta.width
   const height = meta.height
   if (!Number.isInteger(width) || !Number.isInteger(height)) {
-    throw new ArtError('Canvas size missing from file.')
+    throw new ArtError(CANVAS_MISSING)
   }
   const w = width as number
   const h = height as number
-  if (w <= 0 || h <= 0) throw new ArtError('Canvas size missing from file.')
+  if (w <= 0 || h <= 0) throw new ArtError(CANVAS_MISSING)
   if (w > MAX_SIDE || h > MAX_SIDE) {
-    throw new UnsupportedError(`Canvas is larger than ${MAX_SIDE} px, which PSD can't hold.`)
+    throw new UnsupportedError(tooLarge(MAX_SIDE))
   }
   return { width: w, height: h }
 }
@@ -115,11 +123,7 @@ export function layerWarnings(name: string, m: PlistDict, fileHasMasks: boolean)
     out.push(`Layer "${name}" has a mask, which is not carried over yet.`)
   }
   const blending = asNumber(m.blending, 0)
-  if (blending !== 0) {
-    out.push(
-      `Layer "${name}" uses blend mode #${blending}, which was written as Normal. Colours may look different.`,
-    )
-  }
+  if (blending !== 0) out.push(blendWarning(name))
   return out
 }
 
@@ -133,11 +137,7 @@ export function maskWarning(nMasks: number): string[] {
 
 export function unmatchedWarning(unmatched: number, nMasks: number): string[] {
   // Up to nMasks unmatched blocks are presumably the masks already warned about.
-  if (unmatched <= nMasks) return []
-  const plural = unmatched > 1
-  return [
-    `${unmatched} block${plural ? 's' : ''} of image data didn't match any layer and ${plural ? 'were' : 'was'} left out.`,
-  ]
+  return unmatched > nMasks ? [UNMATCHED_DATA] : []
 }
 
 function toLayer(m: PlistDict, chunk: PixelChunk): ArtLayer {
@@ -177,7 +177,7 @@ export function planLayers(meta: PlistDict, chunks: readonly PixelChunk[]): Laye
     const layer = chunk ? toLayer(m, chunk) : undefined
     if (!layer) {
       const name = typeof m.name === 'string' ? m.name : key
-      throw new ArtError(`Couldn't find the pixels for layer "${name}".`)
+      throw new ArtError(layerUnreadable(name))
     }
     warnings.push(...layerWarnings(layer.name, m, nMasks > 0))
     layers.push(layer)

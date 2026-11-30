@@ -32,20 +32,21 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-/** "Report on GitHub" and "Email it to us", with the report details prefilled. */
+/** "Email it to us" and "Report on GitHub", with the report details prefilled. */
 function reportLinks(report: Report, className: string): HTMLAnchorElement[] {
+  // Email first: most artists have no GitHub account.
   return [
+    el('a', {
+      className,
+      href: reportEmailUrl(REPORT_EMAIL, report, navigator.userAgent),
+      textContent: 'Email it to us',
+    }),
     el('a', {
       className,
       href: reportUrl(REPO_URL, report, navigator.userAgent),
       target: '_blank',
       rel: 'noopener',
       textContent: 'Report on GitHub',
-    }),
-    el('a', {
-      className,
-      href: reportEmailUrl(REPORT_EMAIL, report, navigator.userAgent),
-      textContent: 'Email it to us',
     }),
   ]
 }
@@ -69,6 +70,9 @@ function markDownloaded(a: HTMLAnchorElement): void {
   a.classList.add('done')
   a.title = 'Download again'
   setLabel(a, ICON_DONE, 'Downloaded')
+  // On a phone the download is easy to lose; say where it went, once.
+  const hint = document.querySelector<HTMLElement>('#download-hint')
+  if (hint) hint.hidden = false
 }
 
 function downloadLink(file: File, psd: Blob, label: string): HTMLAnchorElement {
@@ -89,7 +93,7 @@ function newRow(file: File): Row {
     'li',
     { className: 'file' },
     el('div', { className: 'top' }, el('span', { className: 'name', textContent: file.name })),
-    el('p', { className: 'status', role: 'status', textContent: 'Waiting' }),
+    el('p', { className: 'status', role: 'status', textContent: 'Waiting…' }),
     el('progress', { max: 1, value: 0 }),
   )
   item.setAttribute('aria-label', file.name)
@@ -108,7 +112,7 @@ function showReady(row: Row, psd: Blob, info: ConversionInfo): void {
     el(
       'p',
       { className: 'looks-wrong' },
-      'Something look wrong? ',
+      'Does something look wrong? ',
       links[0] ?? '',
       ' or ',
       links[1] ?? '',
@@ -127,7 +131,7 @@ function showWarned(row: Row, psd: Blob, info: ConversionInfo): void {
   const list = el('ul', {}, ...info.warnings.map((w) => el('li', { textContent: w })))
   const advice = el('p', {
     textContent:
-      "Open the PSD to check it. If it isn't right, please report it so the converter can learn this file's features.",
+      "Check the PSD. If something's off, send us the file and we'll work on supporting it.",
   })
   const reports = reportLinks({ kind: 'warning', info }, 'btn quiet small')
   const actions = el('div', { className: 'row' }, save, ...reports)

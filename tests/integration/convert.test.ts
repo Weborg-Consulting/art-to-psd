@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { convert, type Progress } from '../../src/convert'
 import { ArtError, RejectedFileError, UnsupportedError } from '../../src/art/errors'
+import { NOT_ART, blendWarning } from '../../src/art/messages'
 import {
   buildArt,
   layerPixels,
@@ -91,7 +92,7 @@ describe('convert', () => {
     const { info, decoded } = await convertFixture(art)
     expect(info.warnings).toEqual([
       'The file has 1 layer mask. Masks are not carried over yet, so masked areas will show.',
-      'Layer "Background" uses blend mode #3, which was written as Normal. Colours may look different.',
+      blendWarning('Background'),
     ])
     expect(info.blendModes).toEqual([3, 0])
     expect(decoded.layers[0]?.rgba).toEqual(art.layers[0] && layerPixels(art.layers[0]))
@@ -114,7 +115,7 @@ describe('convert rejects files it cannot read', () => {
 
   it('a file that is not .art', async () => {
     await expect(convert(blob(new TextEncoder().encode('not an art file')))).rejects.toThrow(
-      'Not an .art file (unrecognised header).',
+      NOT_ART,
     )
   })
 
@@ -127,7 +128,7 @@ describe('convert rejects files it cannot read', () => {
   })
 
   it('a file too small to have a header', async () => {
-    await expect(convert(blob(new Uint8Array(3)))).rejects.toThrow('Not an .art file (too small).')
+    await expect(convert(blob(new Uint8Array(3)))).rejects.toThrow(NOT_ART)
   })
 
   it('a file cut off part-way through a layer', async () => {

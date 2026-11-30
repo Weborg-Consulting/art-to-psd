@@ -6,15 +6,16 @@
     <title>.art to PSD</title>
     <meta
       name="description"
-      content="Convert layered .art drawing files to Photoshop PSD in your browser. Nothing is uploaded."
+      content="Open .art drawings from older versions of ArtStudio in Photoshop, Procreate, Affinity Photo, Krita or Photopea, with every layer. Runs in your browser; nothing is uploaded."
     />
   </head>
   <body>
     <main>
-      <h1>.art to layered PSD</h1>
+      <h1>Open your .art drawings in Photoshop, with every layer</h1>
       <p class="lede">
-        Turn layered <strong>.art</strong> drawing files into Photoshop <strong>.psd</strong> files,
-        keeping every layer.
+        Made in an older version of ArtStudio and can't open them anywhere else? Pick the files
+        below and get PSDs that keep your layers. They open in Photoshop, Procreate, Affinity Photo,
+        Krita and Photopea.
       </p>
 
       <div class="privacy">
@@ -31,8 +32,8 @@
           <path d="M8 11V7a4 4 0 0 1 8 0v4" />
         </svg>
         <span>
-          Your artwork never leaves your device. Conversion happens in this browser tab; nothing is
-          uploaded.
+          Your drawings never leave your device. Everything happens right here in your browser, and
+          nothing is uploaded.
         </span>
       </div>
 
@@ -56,6 +57,9 @@
           hidden
         ></p>
       </div>
+      <p class="hint" id="download-hint" hidden>
+        On iPhone and iPad, downloaded files are in the Files app, under <strong>Downloads</strong>.
+      </p>
 
       <aside class="tip" id="tip" aria-label="Support this tool" hidden>
         <p>
@@ -74,7 +78,7 @@
       </aside>
 
       <section class="notes">
-        <h2>What comes across</h2>
+        <h2>What you get</h2>
         <ul>
           <li>
             Every layer, with its name, position, opacity and visibility (hidden layers stay
@@ -82,7 +86,7 @@
           </li>
           <li>A flattened preview, so Finder, Files and Preview show the picture.</li>
         </ul>
-        <h2>What doesn't</h2>
+        <h2>Not supported yet</h2>
         <ul>
           <li>Text layers arrive as pictures of the text. They look right but can't be retyped.</li>
           <li>
@@ -90,30 +94,34 @@
             still convert, with a warning, so you can check the result and report it if it's wrong.
           </li>
         </ul>
-        <h2>On iPhone</h2>
+        <h2>On iPhone and iPad</h2>
         <ul>
           <li>
             Large files use a lot of memory. If the page reloads mid-way, convert a few files at a
             time.
           </li>
           <li>
-            Tap <strong>Download PSD</strong> on each file, then choose where to keep it in Files.
+            Tap <strong>Download PSD</strong> on each file. Downloads go to the Files app, under
+            <strong>Downloads</strong>.
           </li>
         </ul>
       </section>
 
       <footer>
-        Free and open source.
-        <a id="footer-tip" href="https://ko-fi.com/weborg" target="_blank" rel="noopener"
-          >☕ Buy me a coffee</a
-        >. Something didn't convert?
-        <a id="source" href="https://github.com/Weborg-Consulting/art-to-psd/issues/new"
-          >Report it on GitHub</a
-        >
-        or
-        <a id="footer-email" href="mailto:arthur@weborg.consulting"
-          >email arthur@weborg.consulting</a
-        >.
+        <p>
+          Free and open source.
+          <a id="footer-tip" href="https://ko-fi.com/weborg" target="_blank" rel="noopener"
+            >☕ Buy me a coffee</a
+          >. Something didn't convert?
+          <a id="footer-email" href="mailto:arthur@weborg.consulting"
+            >Email arthur@weborg.consulting</a
+          >
+          or
+          <a id="source" href="https://github.com/Weborg-Consulting/art-to-psd/issues/new"
+            >report it on GitHub</a
+          >.
+        </p>
+        <p>Not affiliated with ArtStudio or its makers.</p>
       </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>

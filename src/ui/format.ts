@@ -3,11 +3,15 @@
 
 import type { ConversionInfo } from '../convert'
 
+/** For a failure we didn't anticipate; the technical detail goes in the report. */
+export const UNEXPECTED =
+  'Something went wrong converting this file. Please send it to us so we can fix it.'
+
 /** Shown for a file whose name isn't .art or .artstudio; it is never read. */
 export function wrongTypeStatus(fileName: string): string {
   const dot = fileName.lastIndexOf('.')
   const ext = dot > 0 ? fileName.slice(dot) : 'no extension'
-  return `Rejected: only .art and .artstudio files can be converted (this one is ${ext}).`
+  return `Skipped: only .art and .artstudio drawings can be converted (this one is ${ext}).`
 }
 
 /** "Converting… layer 3 of 13" while a file is being converted. */
@@ -77,12 +81,12 @@ export function failureStatus(error: unknown, fileName = ''): string {
   if (error instanceof Error) {
     const unreadable = error.name === 'ArtError'
     if (unreadable && /\.artstudio$/i.test(fileName)) return ARTSTUDIO_NOT_SUPPORTED
-    if (error.name === 'RejectedFileError') return `Rejected: ${error.message}`
+    if (error.name === 'RejectedFileError') return `Skipped: ${error.message}`
     if (error.name === 'UnsupportedError') return `Can't convert: ${error.message}`
     if (error.name === 'ArtError') return error.message
-    return `Something went wrong: ${error.message}`
+    return UNEXPECTED
   }
-  return `Something went wrong: ${String(error)}`
+  return UNEXPECTED
 }
 
 export type Report =

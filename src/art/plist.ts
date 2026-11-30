@@ -1,4 +1,5 @@
 import { ArtError } from './errors'
+import { UNREADABLE_SETTINGS } from './messages'
 
 export type PlistValue = string | number | boolean | PlistValue[] | PlistDict
 export interface PlistDict {
@@ -24,7 +25,7 @@ export function unescapeXml(s: string): string {
 /** Split the body of an XML plist (after the <plist> tag) into tags and text. */
 export function tokenize(xml: string): Token[] {
   const start = xml.indexOf('<plist')
-  if (start < 0) throw new ArtError('The settings block is not a property list.')
+  if (start < 0) throw new ArtError(UNREADABLE_SETTINGS)
   const re = /<(\/?)([A-Za-z]+)[^>]*?(\/?)>|([^<]+)/g
   re.lastIndex = xml.indexOf('>', start) + 1
   const tokens: Token[] = []
@@ -71,8 +72,7 @@ class Parser {
     if (empty) return out
     while (!this.isClose('dict')) {
       const key = this.tokens[this.i++]
-      if (key?.kind !== 'open' || key.name !== 'key')
-        throw new ArtError('Malformed settings block.')
+      if (key?.kind !== 'open' || key.name !== 'key') throw new ArtError(UNREADABLE_SETTINGS)
       const k = key.empty ? '' : this.textUntil('key')
       out[k] = this.value()
     }
@@ -89,7 +89,7 @@ class Parser {
   value(): PlistValue {
     this.skipWhitespace()
     const t = this.tokens[this.i++]
-    if (t?.kind !== 'open') throw new ArtError('Malformed settings block.')
+    if (t?.kind !== 'open') throw new ArtError(UNREADABLE_SETTINGS)
     const text = (): string => (t.empty ? '' : this.textUntil(t.name))
     switch (t.name) {
       case 'dict':
@@ -109,7 +109,7 @@ class Parser {
       case 'data':
         return text()
       default:
-        throw new ArtError(`Unexpected <${t.name}> in settings block.`)
+        throw new ArtError(UNREADABLE_SETTINGS)
     }
   }
 }
