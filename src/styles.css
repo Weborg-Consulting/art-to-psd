@@ -163,6 +163,11 @@ ul.files {
   margin-top: 8px;
   accent-color: var(--accent);
 }
+.looks-wrong {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
 .warnbox {
   margin-top: 10px;
   padding: 10px 12px;

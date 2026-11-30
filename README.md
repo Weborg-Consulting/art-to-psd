@@ -18,9 +18,13 @@ by reading the code in this repository, or by watching the browser's network pan
   convert, with a warning listing what was left out, and a link to report the file so support can
   be added.
 
-If a file doesn't convert, or the PSD looks wrong, please
-[open an issue](https://github.com/Weborg-Consulting/art-to-psd/issues/new). Attaching the file
-(zipped) helps most, but only if you're happy to share it.
+If a file doesn't convert, or the PSD looks wrong, every file on the page has **Report on GitHub**
+and **Email it to us** links with the details filled in. Email needs no account: on iPhone and iPad,
+Mail offers Mail Drop for files too big to attach. Sharing the file is always optional.
+
+Only `.art` and `.artstudio` files are accepted. Anything else is refused without being read, and a
+program renamed to `.art` (Windows, Linux or macOS executables, or scripts) is refused by its first
+bytes. Refused files get no report links.
 
 ## Support
 

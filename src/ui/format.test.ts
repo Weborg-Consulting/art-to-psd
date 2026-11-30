@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { ConversionInfo } from '../convert'
-import { ArtError, UnsupportedError } from '../art/errors'
+import { ArtError, RejectedFileError, UnsupportedError } from '../art/errors'
 import {
   failureStatus,
   formatMB,
   psdFileName,
   readyStatus,
+  reportEmailUrl,
+  reportTitle,
   reportUrl,
   summary,
   warnedStatus,
+  whatHappened,
+  wrongTypeStatus,
 } from './format'
 
 const info = (over: Partial<ConversionInfo> = {}): ConversionInfo => ({
@@ -27,6 +31,7 @@ describe('psdFileName', () => {
   it.each([
     ['page18.art', 'page18.psd'],
     ['Cover.ART', 'Cover.psd'],
+    ['Drawing.artstudio', 'Drawing.psd'],
     ['notes.art.bak', 'notes.art.bak.psd'],
     ['no-extension', 'no-extension.psd'],
   ])('%s -> %s', (input, want) => {
@@ -73,6 +78,12 @@ describe('statuses', () => {
     expect(failureStatus(new UnsupportedError('Too big.'))).toBe("Can't convert: Too big.")
   })
 
+  it('marks a refused file as rejected', () => {
+    expect(failureStatus(new RejectedFileError('This is a program.'))).toBe(
+      'Rejected: This is a program.',
+    )
+  })
+
   it('shows an unreadable-file message as it is', () => {
     expect(failureStatus(new ArtError('File is truncated.'))).toBe('File is truncated.')
   })
@@ -113,12 +124,72 @@ describe('reportUrl', () => {
   it('prefills an error report with the message and no file facts', () => {
     const r = parse(reportUrl('https://github.com/o/r', { kind: 'error', message: 'Bad' }, 'UA'))
     expect(r.title).toBe("File didn't convert")
-    expect(r.body).toContain('Conversion failed: `Bad`')
+    expect(r.body).toContain('Conversion failed: Bad')
     expect(r.body).not.toContain('Layers:')
   })
 
   it('asks before the file is shared rather than attaching anything', () => {
     const r = parse(reportUrl('https://github.com/o/r', { kind: 'error', message: 'x' }, 'UA'))
     expect(r.body).toContain("If you're happy to share it")
+  })
+})
+
+describe('wrongTypeStatus', () => {
+  it.each([
+    ['setup.exe', 'Rejected: only .art and .artstudio files can be converted (this one is .exe).'],
+    [
+      'notes',
+      'Rejected: only .art and .artstudio files can be converted (this one is no extension).',
+    ],
+    [
+      '.hidden',
+      'Rejected: only .art and .artstudio files can be converted (this one is no extension).',
+    ],
+  ])('explains %s', (name, want) => {
+    expect(wrongTypeStatus(name)).toBe(want)
+  })
+})
+
+describe('report kinds', () => {
+  it.each([
+    [{ kind: 'error', message: 'x' } as const, "File didn't convert"],
+    [{ kind: 'warning', info: info({ warnings: ['w'] }) } as const, 'File converted with warnings'],
+    [{ kind: 'looks-wrong', info: info() } as const, "PSD doesn't look right"],
+  ])('titles %o', (report, want) => {
+    expect(reportTitle(report)).toBe(want)
+  })
+
+  it('describes a clean conversion that looks wrong by its facts', () => {
+    expect(whatHappened({ kind: 'looks-wrong', info: info() })).toEqual([
+      'Converted without warnings, but:',
+      'Layers: 13, size 2128×2128, blend modes: 0, masks: 0',
+    ])
+  })
+})
+
+describe('reportEmailUrl', () => {
+  const url = reportEmailUrl(
+    'arthur@weborg.consulting',
+    { kind: 'error', message: 'Bad header' },
+    'UA/1',
+  )
+
+  it('addresses the email and prefixes the subject', () => {
+    expect(url.startsWith('mailto:arthur@weborg.consulting?subject=')).toBe(true)
+    const subject = decodeURIComponent(url.split('subject=')[1]?.split('&')[0] ?? '')
+    expect(subject).toBe("art-to-psd: File didn't convert")
+  })
+
+  it('percent-encodes spaces so mail apps do not show "+"', () => {
+    expect(url).not.toContain('+')
+    expect(url).toContain('%20')
+  })
+
+  it('explains attaching the file with one plain step and Mail Drop', () => {
+    const body = decodeURIComponent(url.split('body=')[1] ?? '')
+    expect(body).toContain('Conversion failed: Bad header')
+    expect(body).toContain('Tap the paperclip in this email and choose the .art file from Files.')
+    expect(body).toContain('Use Mail Drop?')
+    expect(body).toContain('Browser: UA/1')
   })
 })

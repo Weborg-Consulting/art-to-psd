@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { convert } from '../../src/convert'
-import { ArtError, UnsupportedError } from '../../src/art/errors'
+import { ArtError, RejectedFileError, UnsupportedError } from '../../src/art/errors'
 import {
   buildArt,
   layerPixels,
@@ -108,6 +108,14 @@ describe('convert rejects files it cannot read', () => {
     await expect(convert(blob(new TextEncoder().encode('not an art file')))).rejects.toThrow(
       'Not an .art file (unrecognised header).',
     )
+  })
+
+  it.each([
+    ['a Windows program', [0x4d, 0x5a, 0x90, 0x00, 3, 0, 0, 0, 4, 0, 0, 0, 0xff, 0xff]],
+    ['a shell script', [...new TextEncoder().encode('#!/bin/sh\nrm -rf ~\n')]],
+    ['a tiny program', [0x4d, 0x5a]],
+  ])('%s renamed to .art', async (_name, bytes) => {
+    await expect(convert(blob(new Uint8Array(bytes)))).rejects.toThrow(RejectedFileError)
   })
 
   it('a file too small to have a header', async () => {
