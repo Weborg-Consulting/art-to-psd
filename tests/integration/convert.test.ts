@@ -67,6 +67,30 @@ describe('convert', () => {
     })
   })
 
+  it('makes text layers editable in Photoshop, keeping their pixels', async () => {
+    const art = sampleArt()
+    const { decoded } = await convertFixture(art)
+    const [background, gradient, text, hidden] = decoded.layers
+    expect([background, gradient, hidden].map((l) => l?.text)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
+    expect(text?.text).toMatchObject({
+      text: '‘Yes, we will \nfind it!’',
+      font: 'Optima-BoldItalic',
+      size: 6,
+      justification: 'center',
+    })
+    expect(text?.text?.leading).toBeCloseTo(1.217 * 6, 3)
+    const color = text?.text?.color
+    expect([color?.r, color?.g, color?.b].map((c) => Math.round(c ?? -1))).toEqual([160, 40, 200])
+    // Centred over the layer's pixels (x 50..59), first baseline below its top.
+    expect(text?.text?.transform).toEqual([1, 0, 0, 1, 55, expect.closeTo(30 + 0.687 * 6, 3)])
+    const fixture = art.layers[2]
+    expect(text?.rgba).toEqual(fixture && layerPixels(fixture))
+  })
+
   it('reports progress after each layer, weighted by size, ending at 1', async () => {
     const { progress } = await convertFixture(sampleArt())
     expect(progress.map((p) => p.layersDone)).toEqual([1, 2, 3, 4, 4])

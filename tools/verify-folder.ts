@@ -1,16 +1,24 @@
 // Check the converter against real artwork that can't be committed:
 //   npm run verify:folder -- ~/Downloads
 // Converts every .art in the folder (skipping "name (1).art" browser copies)
-// and decodes each PSD with ag-psd: every layer must equal its source pixels.
+// and decodes each PSD with ag-psd: every layer must equal its source pixels,
+// and every text layer must read back as editable text with the same words.
 
 import { openAsBlob } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { convert } from '../src/convert'
 import { readArt, readLayerPixels } from '../src/art/reader'
-import { decodePsd } from '../tests/support/read-psd'
+import type { ArtLayer } from '../src/art/layout'
+import { decodePsd, type DecodedLayer } from '../tests/support/read-psd'
 
 const DUPLICATE = / \(\d+\)\.art$/i
+
+function textProblem(layer: ArtLayer, got: DecodedLayer | undefined): string | undefined {
+  if (layer.text && got?.text?.text !== layer.text.text) return 'editable text missing or different'
+  if (!layer.text && got?.text) return 'unexpected text'
+  return undefined
+}
 
 async function check(path: string): Promise<string[]> {
   const blob = await openAsBlob(path)
@@ -24,6 +32,8 @@ async function check(path: string): Promise<string[]> {
     const want = await readLayerPixels(blob, layer)
     if (got?.name !== layer.name) problems.push(`layer ${i + 1}: name differs`)
     if (got?.hidden !== !layer.visible) problems.push(`layer ${i + 1}: visibility differs`)
+    const text = textProblem(layer, got)
+    if (text) problems.push(`layer ${i + 1}: ${text}`)
     if (!got || Buffer.compare(Buffer.from(got.rgba), Buffer.from(want)) !== 0) {
       problems.push(`layer ${i + 1} (${layer.name.slice(0, 30)}): pixels differ`)
     }

@@ -17,7 +17,9 @@ import {
   layerUnreadable,
   tooLarge,
 } from './messages'
+import type { TextLayerSpec } from '../psd/text-layer'
 import type { PlistDict, PlistValue } from './plist'
+import { textLayerSpec } from './text'
 
 export const MAGIC = [0x00, 0x00, 0x00, 0x40] as const
 export const CHUNK_SETTINGS = 1
@@ -41,6 +43,8 @@ export interface ArtLayer {
   visible: boolean
   opacity: number
   isText: boolean
+  /** Editable text for Photoshop; undefined for picture layers. */
+  text: TextLayerSpec | undefined
   blending: number
   left: number
   top: number
@@ -147,6 +151,7 @@ function toLayer(m: PlistDict, chunk: PixelChunk): ArtLayer {
     visible: m.visible !== false,
     opacity: asNumber(m.opacity, 1),
     isText: m.type === 1,
+    text: textLayerSpec(m, rect),
     blending: asNumber(m.blending, 0),
     ...rect,
     offset: chunk.offset,

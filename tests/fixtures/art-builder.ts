@@ -15,6 +15,8 @@ export interface FixtureLayer {
   type?: number
   blending?: number
   maskId?: number
+  /** ArtStudio's text settings (textText, textFont, ...) for a text layer. */
+  textSettings?: Record<string, unknown>
 }
 
 export interface FixtureArt {
@@ -51,6 +53,7 @@ function layerMeta(l: FixtureLayer): Record<string, unknown> {
     opacity: l.opacity ?? 1.0,
     type: l.type ?? 0,
     visible: l.visible ?? true,
+    ...l.textSettings,
   }
 }
 
@@ -146,6 +149,16 @@ export function sampleArt(): FixtureArt {
         width: 10,
         height: 6,
         type: 1,
+        textSettings: {
+          textText: '‘Yes, we will \nfind it!’',
+          textFont: 'Optima-BoldItalic',
+          textSize: 0.012,
+          textColorR: 160,
+          textColorG: 40,
+          textColorB: 200,
+          textAlignment: 1,
+          textTransformAngle: 0,
+        },
         pixel: (x) => (x % 2 ? [160, 40, 200, 255] : [0, 0, 0, 0]),
       },
       {

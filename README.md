@@ -9,11 +9,16 @@ by reading the code in this repository, or by watching the browser's network pan
 ## What comes across
 
 - Every layer, with its name, position, opacity and visibility (hidden layers stay hidden).
+- **Editable text.** Text layers become Photoshop text layers with the same words, font, size,
+  colour, alignment and angle. The original pixels are kept as the layer's image, so nothing looks
+  different until the text is edited.
 - A flattened preview, so Finder, the Files app and Preview show the picture.
 
 ## What doesn't, yet
 
-- **Text layers** arrive as pixels. They look right but can't be retyped.
+- **Text after editing** may sit a few pixels off, more for turned text, since the page can't
+  measure fonts. Text shadows aren't carried into the editable text, and a font missing on the
+  computer gets swapped by Photoshop.
 - **Layer masks** and **blend modes other than Normal** aren't carried over. Those files still
   convert, with a warning listing what was left out, and a link to report the file so support can
   be added.
@@ -47,6 +52,13 @@ Worked out from real files; integers are little-endian.
 The PSD written is 8-bit RGB with one pixel layer per `.art` layer and PackBits (RLE)
 compression, which makes it roughly a quarter the size of the raw pixels.
 
+Text layers (`type` 1) also carry `textText`, `textFont` (a PostScript name), `textColorR/G/B`,
+`textAlignment` (iOS: 0 left, 1 centre, 2 right), `textTransformAngle` (degrees, counter-clockwise)
+and `textSize`. Font size in pixels is `textSize × 500`, which held across 253 text layers on four
+canvas sizes. Line spacing is the font's natural line height. These go into a `TySh` block
+(descriptor plus EngineData) next to the layer's original pixels; `src/art/text.ts` holds the
+decisions and `src/psd/text-layer.ts` the bytes.
+
 ## Development
 
 Needs Node 22 (`.nvmrc`).
@@ -69,7 +81,7 @@ npm run build          # production build into dist/
 
 ### How the code is laid out
 
-- `src/art/` reads `.art`. `layout.ts` and `plist.ts` are pure; `reader.ts` is the only part that
+- `src/art/` reads `.art`. `layout.ts`, `plist.ts` and `text.ts` are pure; `reader.ts` is the only part that
   touches a `Blob`, and reads one layer at a time so large files fit in a phone's memory.
 - `src/psd/` writes PSD. Every module is pure: values in, bytes out.
 - `src/convert.ts` joins the two.

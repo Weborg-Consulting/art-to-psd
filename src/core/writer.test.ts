@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ByteWriter } from './writer'
+import { ByteWriter, concatBytes } from './writer'
 
 describe('ByteWriter', () => {
   it('writes big-endian integers of each width', () => {
@@ -23,5 +23,17 @@ describe('ByteWriter', () => {
 
   it('refuses to finish when the buffer was sized wrong', () => {
     expect(() => new ByteWriter(4).u16(1).done()).toThrow(/sized 4 but wrote 2/)
+  })
+
+  it('writes big-endian floats', () => {
+    const bytes = new ByteWriter(12).f32(1).f64(-2).done()
+    expect([...bytes]).toEqual([0x3f, 0x80, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0])
+  })
+})
+
+describe('concatBytes', () => {
+  it('joins arrays in order', () => {
+    const joined = concatBytes([new Uint8Array([1]), new Uint8Array([]), new Uint8Array([2, 3])])
+    expect([...joined]).toEqual([1, 2, 3])
   })
 })

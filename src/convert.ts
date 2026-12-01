@@ -8,6 +8,7 @@ import type { ArtLayer } from './art/layout'
 import { readArt, readLayerPixels } from './art/reader'
 import { encodeChannel, encodeMerged, splitPlanes, type Compression } from './psd/channels'
 import { drawLayer, whiteCanvas } from './psd/composite'
+import { typeToolBlock } from './psd/text-layer'
 import { documentHead, layerInfoLength, layerRecord, layerSectionTail } from './psd/records'
 
 export interface ConvertOptions {
@@ -56,7 +57,8 @@ async function encodeLayer(
   const planes = splitPlanes(await readLayerPixels(blob, layer), width * height)
   if (layer.visible && width > 0) drawLayer(canvas, planes, { ...layer, canvasWidth })
   const channels = planes.map((p) => encodeChannel(p, width, height, compression))
-  const record = layerRecord({ ...layer, channelLengths: channels.map((c) => c.length) })
+  const blocks = layer.text ? [typeToolBlock(layer.text)] : []
+  const record = layerRecord({ ...layer, channelLengths: channels.map((c) => c.length), blocks })
   return { record, channels }
 }
 

@@ -43,6 +43,18 @@ export class ByteWriter {
     return this
   }
 
+  f32(v: number): this {
+    this.view.setFloat32(this.offset, v)
+    this.offset += 4
+    return this
+  }
+
+  f64(v: number): this {
+    this.view.setFloat64(this.offset, v)
+    this.offset += 8
+    return this
+  }
+
   /** Write an ASCII-only string, one byte per character. */
   ascii(s: string): this {
     for (let i = 0; i < s.length; i++) this.u8(s.charCodeAt(i))
@@ -67,4 +79,15 @@ export class ByteWriter {
     }
     return this.bytes
   }
+}
+
+/** Join byte arrays end to end. */
+export function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let at = 0
+  for (const p of parts) {
+    out.set(p, at)
+    at += p.length
+  }
+  return out
 }

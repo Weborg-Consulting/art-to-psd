@@ -50,6 +50,8 @@ export interface LayerRecordInput {
   height: number
   /** Encoded byte length of each channel, in CHANNEL_IDS order. */
   channelLengths: readonly number[]
+  /** Further additional-info blocks, e.g. a text layer's 'TySh'. */
+  blocks?: readonly Uint8Array[]
 }
 
 export function opacityByte(opacity: number): number {
@@ -60,7 +62,8 @@ export function opacityByte(opacity: number): number {
 export function layerRecord(r: LayerRecordInput): Uint8Array {
   const name = pascalName(r.name)
   const luni = unicodeNameBlock(r.name)
-  const extra = 8 + name.length + luni.length
+  const blocks = r.blocks ?? []
+  const extra = 8 + name.length + luni.length + blocks.reduce((n, b) => n + b.length, 0)
   const w = new ByteWriter(16 + 2 + 6 * CHANNEL_IDS.length + 16 + extra)
   w.i32(r.top)
     .i32(r.left)
@@ -74,7 +77,9 @@ export function layerRecord(r: LayerRecordInput): Uint8Array {
     .u8(r.visible ? 0 : FLAG_HIDDEN)
     .u8(0)
   w.u32(extra).u32(0).u32(0)
-  return w.raw(name).raw(luni).done()
+  w.raw(name).raw(luni)
+  for (const b of blocks) w.raw(b)
+  return w.done()
 }
 
 /** File header through the start of the layer info, for an 8-bit RGB PSD. */
