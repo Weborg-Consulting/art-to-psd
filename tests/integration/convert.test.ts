@@ -91,6 +91,37 @@ describe('convert', () => {
     expect(text?.rgba).toEqual(fixture && layerPixels(fixture))
   })
 
+  it('keeps a text shadow as a switched-off drop shadow', async () => {
+    const art = sampleArt()
+    const layers = art.layers.map((l) =>
+      l.textSettings
+        ? {
+            ...l,
+            textSettings: {
+              ...l.textSettings,
+              textShadow: true,
+              textShadowOffsetX: 0,
+              textShadowOffsetY: 1,
+              textShadowColorR: 255,
+              textShadowColorG: 255,
+              textShadowColorB: 255,
+              textShadowOpacity: 1,
+            },
+          }
+        : l,
+    )
+    const { decoded } = await convertFixture({ ...art, layers })
+    expect(decoded.layers.filter((l) => l.effects)).toHaveLength(1)
+    expect(decoded.layers[2]?.effects?.dropShadow?.[0]).toMatchObject({
+      enabled: false,
+      color: { r: 255, g: 255, b: 255 },
+      opacity: 1,
+      angle: 90,
+      distance: { value: 1, units: 'Pixels' },
+      size: { value: 0, units: 'Pixels' },
+    })
+  })
+
   it('reports progress after each layer, weighted by size, ending at 1', async () => {
     const { progress } = await convertFixture(sampleArt())
     expect(progress.map((p) => p.layersDone)).toEqual([1, 2, 3, 4, 4])

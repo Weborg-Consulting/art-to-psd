@@ -13,6 +13,7 @@ export type DescriptorValue =
   | { type: 'UntF'; unit: string; value: number }
   | { type: 'tdta'; value: Uint8Array }
   | { type: 'Objc'; descriptor: Descriptor }
+  | { type: 'VlLs'; items: readonly DescriptorValue[] }
 
 export interface Descriptor {
   classId: string
@@ -50,6 +51,11 @@ function valueBytes(v: DescriptorValue): Uint8Array {
       return concatBytes([new ByteWriter(4).u32(v.value.length).done(), v.value])
     case 'Objc':
       return descriptorBytes(v.descriptor)
+    case 'VlLs':
+      return concatBytes([
+        new ByteWriter(4).u32(v.items.length).done(),
+        ...v.items.flatMap((item) => [new ByteWriter(4).ascii(item.type).done(), valueBytes(item)]),
+      ])
   }
 }
 

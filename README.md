@@ -11,14 +11,15 @@ by reading the code in this repository, or by watching the browser's network pan
 - Every layer, with its name, position, opacity and visibility (hidden layers stay hidden).
 - **Editable text.** Text layers become Photoshop text layers with the same words, font, size,
   colour, alignment and angle. The original pixels are kept as the layer's image, so nothing looks
-  different until the text is edited.
+  different until the text is edited. A text shadow becomes a Photoshop drop shadow (same colour,
+  offset and opacity, hard-edged) that is switched off, since the pixels already show it; turning
+  it on after retyping brings the shadow back.
 - A flattened preview, so Finder, the Files app and Preview show the picture.
 
 ## What doesn't, yet
 
 - **Text after editing** may sit a few pixels off, more for turned text, since the page can't
-  measure fonts. Text shadows aren't carried into the editable text, and a font missing on the
-  computer gets swapped by Photoshop.
+  measure fonts. A font missing on the computer gets swapped by Photoshop.
 - **Layer masks** and **blend modes other than Normal** aren't carried over. Those files still
   convert, with a warning listing what was left out, and a link to report the file so support can
   be added.

@@ -21,6 +21,8 @@ export interface DecodedLayer {
   hidden: boolean
   opacity: number
   rgba: Uint8Array
+  /** Layer effects, as ag-psd reads them. */
+  effects?: Layer['effects']
   /** Present on text layers: what Photoshop would show when the text is edited. */
   text?: DecodedText
 }
@@ -82,6 +84,7 @@ export function decodePsd(bytes: Uint8Array): DecodedPsd {
         opacity: l.opacity ?? 1,
         rgba: new Uint8Array(l.imageData?.data ?? []),
         ...(l.text ? { text: decodedText(l.text) } : {}),
+        ...(l.effects ? { effects: l.effects } : {}),
       }
     }),
     merged: rgbOnly(psd.imageData?.data ?? new Uint8ClampedArray()),
