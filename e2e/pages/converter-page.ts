@@ -10,6 +10,7 @@ export class FileRow {
   readonly emailReport: Locator
   readonly looksWrong: Locator
   readonly warnings: Locator
+  readonly preview: Locator
 
   constructor(readonly root: Locator) {
     this.status = root.getByRole('status')
@@ -20,6 +21,7 @@ export class FileRow {
     this.emailReport = root.getByRole('link', { name: 'Email it to us' })
     this.looksWrong = root.getByText('Does something look wrong?')
     this.warnings = root.getByRole('group').getByRole('listitem')
+    this.preview = root.getByRole('img', { name: /^Preview of / })
   }
 
   /** Click a download link and return the resulting download. */
@@ -66,6 +68,19 @@ export class ConverterPage {
 
   async choose(paths: string[]): Promise<void> {
     await this.picker.setInputFiles(paths)
+  }
+
+  /** Content of a <meta> tag in the page head, by its property or name. */
+  async meta(key: string): Promise<string | null> {
+    return this.page
+      .locator(`head meta[property="${key}"], head meta[name="${key}"]`)
+      .getAttribute('content')
+  }
+
+  /** Address of a <link> in the page head, resolved against the page. */
+  async linkHref(rel: string): Promise<string> {
+    const href = await this.page.locator(`head link[rel="${rel}"]`).getAttribute('href')
+    return new URL(href ?? '', this.page.url()).href
   }
 
   row(fileName: string): FileRow {

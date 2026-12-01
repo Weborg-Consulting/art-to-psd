@@ -1,6 +1,7 @@
 // The DOM edge: wires the page to the converter. Text comes from ./format.
 
 import { convert, type ConversionInfo } from '../convert'
+import type { Thumbnail } from '../core/thumbnail'
 import { hasAllowedExtension } from '../art/filetype'
 import { KOFI_URL, REPO_URL, REPORT_EMAIL } from './config'
 import {
@@ -100,6 +101,21 @@ function newRow(file: File): Row {
   return { file, item }
 }
 
+/** The converted picture, small, at the start of the row. */
+function showPreview(row: Row, preview: Thumbnail): void {
+  const canvas = el('canvas', {
+    className: 'preview',
+    width: preview.width,
+    height: preview.height,
+  })
+  canvas.setAttribute('role', 'img')
+  canvas.setAttribute('aria-label', `Preview of ${row.file.name}`)
+  const pixels = new ImageData(preview.width, preview.height)
+  pixels.data.set(preview.rgba)
+  canvas.getContext('2d')?.putImageData(pixels, 0, 0)
+  row.item.querySelector('.top')?.prepend(canvas)
+}
+
 function showReady(row: Row, psd: Blob, info: ConversionInfo): void {
   const status = row.item.querySelector('.status')
   if (status) {
@@ -172,12 +188,13 @@ async function convertRow(row: Row): Promise<boolean> {
   const status = row.item.querySelector('.status')
   if (status) status.textContent = 'Converting…'
   try {
-    const { psd, info } = await convert(row.file, {
+    const { psd, info, preview } = await convert(row.file, {
       onProgress: (p) => {
         if (progress) progress.value = p.fraction
         if (status) status.textContent = convertingStatus(p.layersDone, p.layers)
       },
     })
+    showPreview(row, preview)
     if (info.warnings.length) showWarned(row, psd, info)
     else showReady(row, psd, info)
     return true

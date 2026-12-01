@@ -88,6 +88,9 @@ npm run build          # production build into dist/
 - `src/convert.ts` joins the two.
 - `src/ui/format.ts` holds every message the page shows (pure, unit-tested); `src/ui/dom.ts` is
   the only module that touches the page.
+- `src/core/thumbnail.ts` shrinks the flattened picture to the preview shown beside each file.
+- `public/` holds the link-preview picture and icons. They're drawn from `tools/images/` (no
+  artwork from real files); `npx tsx tools/images/render.ts` redraws them.
 
 ### Tests
 

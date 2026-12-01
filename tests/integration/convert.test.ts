@@ -122,6 +122,29 @@ describe('convert', () => {
     })
   })
 
+  it('returns a preview of the flattened picture', async () => {
+    const art = sampleArt()
+    const { preview, decoded } = await convertFixture(art)
+    // 64×48 is already small, so the preview is the flattened image itself.
+    expect([preview.width, preview.height]).toEqual([64, 48])
+    const rgb = preview.rgba.filter((_, i) => i % 4 !== 3)
+    expect(Uint8Array.from(rgb)).toEqual(decoded.merged)
+    expect(preview.rgba.filter((_, i) => i % 4 === 3).every((a) => a === 255)).toBe(true)
+  })
+
+  it('shrinks the preview of a large picture to fit 160 pixels', async () => {
+    const art: FixtureArt = {
+      width: 800,
+      height: 400,
+      layers: [
+        { name: 'Red', left: 0, top: 0, width: 800, height: 400, pixel: () => [200, 0, 0, 255] },
+      ],
+    }
+    const { preview } = await convertFixture(art)
+    expect([preview.width, preview.height]).toEqual([160, 80])
+    expect([...preview.rgba.subarray(0, 4)]).toEqual([200, 0, 0, 255])
+  })
+
   it('reports progress after each layer, weighted by size, ending at 1', async () => {
     const { progress } = await convertFixture(sampleArt())
     expect(progress.map((p) => p.layersDone)).toEqual([1, 2, 3, 4, 4])

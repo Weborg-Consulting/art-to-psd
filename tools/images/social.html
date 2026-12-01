@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- The link-preview picture (1200×630). Rendered by tools/images/render.ts. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        background: #f7f6f3;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        color: #1d1d1f;
+        display: flex;
+        align-items: center;
+        gap: 56px;
+        padding: 0 72px;
+        box-sizing: border-box;
+      }
+      .art {
+        flex: none;
+        width: 400px;
+        height: 420px;
+        position: relative;
+      }
+      .layer {
+        position: absolute;
+        left: 40px;
+        width: 300px;
+        height: 150px;
+        border-radius: 18px;
+        border: 3px solid #fff;
+        box-shadow: 0 14px 28px rgba(0, 0, 0, 0.18);
+        transform: skewY(-12deg);
+      }
+      .l1 {
+        top: 250px;
+        background: linear-gradient(135deg, #7bc47f, #3f8f5a);
+      }
+      .l2 {
+        top: 145px;
+        background: linear-gradient(135deg, #ffd36b, #f29b38);
+        opacity: 0.95;
+      }
+      .l3 {
+        top: 40px;
+        background: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font:
+          italic 700 44px Optima,
+          Georgia,
+          serif;
+        color: #2f6fde;
+      }
+      .badge {
+        position: absolute;
+        right: 0;
+        bottom: 6px;
+        background: #2f6fde;
+        color: #fff;
+        font-weight: 700;
+        font-size: 30px;
+        padding: 10px 20px;
+        border-radius: 14px;
+      }
+      h1 {
+        font-size: 60px;
+        line-height: 1.08;
+        margin: 0 0 22px;
+        letter-spacing: -0.5px;
+      }
+      p {
+        font-size: 28px;
+        line-height: 1.35;
+        margin: 0 0 30px;
+        color: #5f5f66;
+      }
+      .url {
+        font-size: 24px;
+        color: #2f6fde;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="art">
+      <svg width="400" height="420" viewBox="0 0 400 420">
+        <defs>
+          <filter id="s" x="-20%" y="-20%" width="140%" height="160%">
+            <feDropShadow dx="0" dy="10" stdDeviation="10" flood-opacity=".18" />
+          </filter>
+        </defs>
+        <g stroke="#fff" stroke-width="5" stroke-linejoin="round" filter="url(#s)">
+          <path d="M200 380 30 295l170-85 170 85z" fill="#4f9d6a" />
+          <path d="M200 290 30 205l170-85 170 85z" fill="#f2a541" />
+          <path d="M200 200 30 115l170-85 170 85z" fill="#ffffff" />
+        </g>
+        <text
+          x="200"
+          y="128"
+          text-anchor="middle"
+          font-family="Optima, Georgia, serif"
+          font-style="italic"
+          font-weight="700"
+          font-size="40"
+          fill="#2f6fde"
+          transform="rotate(-0 200 120)"
+        >
+          Hello!
+        </text>
+      </svg>
+      <div class="badge">.art → .psd</div>
+    </div>
+    <div>
+      <h1>Open your .art drawings in Photoshop, with every layer</h1>
+      <p>Free. Runs in your browser; your drawings are never uploaded.</p>
+      <div class="url">weborg-consulting.github.io/art-to-psd</div>
+    </div>
+  </body>
+</html>
