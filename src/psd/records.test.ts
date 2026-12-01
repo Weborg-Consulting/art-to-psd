@@ -103,6 +103,15 @@ describe('layerRecord', () => {
     const extra = view(b).getUint32(54)
     expect(58 + extra).toBe(b.length)
   })
+
+  it('appends further blocks after the name blocks and counts them', () => {
+    const block = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])
+    const plain = layerRecord(base)
+    const b = layerRecord({ ...base, blocks: [block] })
+    expect(b.length).toBe(plain.length + 8)
+    expect(58 + view(b).getUint32(54)).toBe(b.length)
+    expect([...b.subarray(-8)]).toEqual([...block])
+  })
 })
 
 describe('documentHead', () => {
