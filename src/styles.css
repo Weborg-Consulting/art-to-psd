@@ -159,11 +159,21 @@ ul.files {
 }
 .file .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
 }
+.file .preview {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--track);
+}
+/* Room for a long name beside the preview; the button wraps below when it won't fit. */
 .file .name {
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
   font-weight: 600;
   overflow-wrap: anywhere;

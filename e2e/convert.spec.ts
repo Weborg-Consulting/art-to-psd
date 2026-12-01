@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { layerPixels, sampleArt, warnedArt } from '../tests/fixtures/art-builder'
+import { expectedComposite } from '../tests/fixtures/expected'
 import { decodePsd } from '../tests/support/read-psd'
 import { NOT_ART, PROGRAM, blendWarning } from '../src/art/messages'
 import { expect, test } from './support/test'
@@ -19,6 +20,21 @@ test.describe('converting a file', () => {
     expect(psd.layers.map((l) => l.name)).toEqual(art.layers.map((l) => l.name))
     expect(psd.layers.map((l) => l.hidden)).toEqual([false, false, false, true])
     expect(psd.layers[1]?.rgba).toEqual(art.layers[1] && layerPixels(art.layers[1]))
+  })
+
+  test('shows a preview of the converted picture', async ({ converter, artFile }) => {
+    await converter.choose([await artFile('page18.art')])
+    const row = converter.row('page18.art')
+    await expect(row.preview).toHaveAccessibleName('Preview of page18.art')
+    await expect(row.preview).toHaveJSProperty('width', 64)
+    await expect(row.preview).toHaveJSProperty('height', 48)
+    // A pixel inside the gradient layer, as the flattened image has it.
+    const at = 20 * 64 + 30
+    const want = [...expectedComposite(sampleArt()).subarray(at * 3, at * 3 + 3), 255]
+    const got = await row.preview.evaluate((canvas: HTMLCanvasElement) => [
+      ...(canvas.getContext('2d')?.getImageData(30, 20, 1, 1).data ?? []),
+    ])
+    expect(got).toEqual(want)
   })
 
   test('converts several files in the order they were chosen', async ({ converter, artFile }) => {
@@ -97,6 +113,7 @@ test.describe('files that cannot be converted', () => {
     const row = converter.row('notes.art')
     await expect(row.status).toHaveText(NOT_ART)
     await expect(row.downloadPsd).toHaveCount(0)
+    await expect(row.preview).toHaveCount(0)
     await expect(row.reportOnGitHub).toHaveAttribute('href', /title=File\+didn%27t\+convert/)
     await expect(row.emailReport).toHaveAttribute('href', /^mailto:arthur@weborg\.consulting\?/)
   })
@@ -113,6 +130,21 @@ test.describe('the page', () => {
       'https://github.com/Weborg-Consulting/art-to-psd/issues/new',
     )
     await expect(converter.footerEmail).toHaveAttribute('href', 'mailto:arthur@weborg.consulting')
+  })
+
+  test('gives links a preview picture and the page an icon', async ({ converter, page }) => {
+    const live = 'https://weborg-consulting.github.io/art-to-psd/'
+    expect(await converter.meta('og:image')).toBe(`${live}social.png`)
+    expect(await converter.meta('og:url')).toBe(live)
+    expect(await converter.meta('twitter:card')).toBe('summary_large_image')
+    // The files the tags point at are served with the page.
+    for (const path of ['social.png', 'apple-touch-icon.png']) {
+      const res = await page.request.get(path)
+      expect(res.status(), path).toBe(200)
+      expect(res.headers()['content-type']).toBe('image/png')
+    }
+    const icon = await page.request.get(await converter.linkHref('icon'))
+    expect(icon.status()).toBe(200)
   })
 
   test('Clear list removes every file', async ({ converter, artFile }) => {

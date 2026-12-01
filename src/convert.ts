@@ -3,6 +3,7 @@
 // the compressed output plus an 8-bit RGB canvas.
 
 import { planProgress } from './core/progress'
+import { thumbnail, type Thumbnail } from './core/thumbnail'
 import { yieldToBrowser } from './core/yield'
 import type { ArtLayer } from './art/layout'
 import { readArt, readLayerPixels } from './art/reader'
@@ -40,7 +41,12 @@ export interface ConversionInfo {
 export interface Conversion {
   psd: Blob
   info: ConversionInfo
+  /** A small preview of the flattened picture, for the file list. */
+  preview: Thumbnail
 }
+
+/** Longest side of the preview, in pixels: sharp at 80 CSS pixels on a 2× screen. */
+export const PREVIEW_SIZE = 160
 
 interface EncodedLayer {
   record: Uint8Array
@@ -108,5 +114,6 @@ export async function convert(blob: Blob, options: ConvertOptions = {}): Promise
   ]
   options.onProgress?.({ fraction: 1, layersDone: layers, layers })
   const psd = new Blob(parts as BlobPart[], { type: 'image/vnd.adobe.photoshop' })
-  return { psd, info: { width, height, ...summarize(doc) } }
+  const preview = thumbnail(canvas, width, height, PREVIEW_SIZE)
+  return { psd, info: { width, height, ...summarize(doc) }, preview }
 }
