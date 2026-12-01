@@ -4,6 +4,7 @@
 
 import { ByteWriter, concatBytes } from '../core/writer'
 import { versionedDescriptor, type Descriptor } from './descriptor'
+import type { DropShadow } from './effects'
 import { serializeEngineData, type EngineValue } from './engine-data'
 
 export type Justification = 'left' | 'right' | 'center'
@@ -23,6 +24,8 @@ export interface TextLayerSpec {
   transform: readonly [number, number, number, number, number, number]
   /** The text's extent around the anchor, before rotation. */
   bounds: { left: number; top: number; right: number; bottom: number }
+  /** ArtStudio's text shadow, if it had one. */
+  shadow: DropShadow | undefined
 }
 
 const JUSTIFICATION: Record<Justification, number> = { left: 0, right: 1, center: 2 }

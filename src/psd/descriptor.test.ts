@@ -69,6 +69,28 @@ describe('descriptorBytes', () => {
     expect([...b.subarray(30)]).toEqual(want)
   })
 
+  it('writes a list as a count, then each item with its type', () => {
+    const b = descriptorBytes({
+      classId: 'null',
+      items: [
+        [
+          'Key ',
+          {
+            type: 'VlLs',
+            items: [
+              { type: 'long', value: 5 },
+              { type: 'bool', value: false },
+            ],
+          },
+        ],
+      ],
+    })
+    expect(ascii(b, 26, 4)).toBe('VlLs')
+    expect([...b.subarray(30)]).toEqual([
+      0, 0, 0, 2, 0x6c, 0x6f, 0x6e, 0x67, 0, 0, 0, 5, 0x62, 0x6f, 0x6f, 0x6c, 0,
+    ])
+  })
+
   it('nests an object descriptor', () => {
     const inner = { classId: 'Rctn', items: [] }
     const b = descriptorBytes({

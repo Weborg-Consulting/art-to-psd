@@ -6,7 +6,9 @@ import {
   justification,
   placement,
   textLayerSpec,
+  textShadow,
   turnedWidth,
+  withoutShadow,
   type PlacementInput,
 } from './text'
 
@@ -177,5 +179,63 @@ describe('textLayerSpec', () => {
 
   it('has none when the layer has no pixels to place it by', () => {
     expect(textLayerSpec(settings, { ...rect, width: 0 })).toBeUndefined()
+  })
+})
+
+describe('textShadow', () => {
+  const on = {
+    textShadow: true,
+    textShadowOffsetX: 8,
+    textShadowOffsetY: 5,
+    textShadowColorR: 108,
+    textShadowColorG: 108,
+    textShadowColorB: 108,
+    textShadowOpacity: 0.8,
+  }
+
+  it('has none when the shadow is off', () => {
+    expect(textShadow({ ...on, textShadow: false })).toBeUndefined()
+  })
+
+  it('turns a down-right offset into a light from the upper left', () => {
+    const s = textShadow(on)
+    expect(s?.color).toEqual({ r: 108, g: 108, b: 108 })
+    expect(s?.opacity).toBe(0.8)
+    expect(s?.distance).toBeCloseTo(Math.hypot(8, 5))
+    expect(s?.angle).toBeCloseTo((Math.atan2(5, -8) * 180) / Math.PI)
+  })
+
+  it.each([
+    [0, 1, 90],
+    [-4, 0, 0],
+    [0, -3, -90],
+    [4, 0, 180],
+  ])('offset (%d, %d) is a light at %d°', (x, y, angle) => {
+    expect(textShadow({ ...on, textShadowOffsetX: x, textShadowOffsetY: y })?.angle).toBeCloseTo(
+      angle,
+    )
+  })
+
+  it('keeps opacity between 0 and 1', () => {
+    expect(textShadow({ ...on, textShadowOpacity: 3 })?.opacity).toBe(1)
+  })
+})
+
+describe('withoutShadow', () => {
+  const box = { left: 10, top: 20, width: 100, height: 50 }
+
+  it('trims the shadow side of the box', () => {
+    const m = { textShadow: true, textShadowOffsetX: 8, textShadowOffsetY: 5 }
+    expect(withoutShadow(box, m)).toEqual({ left: 10, top: 20, width: 92, height: 45 })
+  })
+
+  it('trims the left and top for a shadow cast up-left', () => {
+    const m = { textShadow: true, textShadowOffsetX: -4, textShadowOffsetY: -3 }
+    expect(withoutShadow(box, m)).toEqual({ left: 14, top: 23, width: 96, height: 47 })
+  })
+
+  it('leaves the box alone without a shadow, or when the offset is bigger than the box', () => {
+    expect(withoutShadow(box, { textShadow: false, textShadowOffsetX: 8 })).toEqual(box)
+    expect(withoutShadow(box, { textShadow: true, textShadowOffsetX: 200 })).toEqual(box)
   })
 })

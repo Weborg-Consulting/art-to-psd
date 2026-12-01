@@ -23,6 +23,7 @@ const spec: TextLayerSpec = {
   leading: 60.85,
   transform: [1, 0, 0, 1, 120, 340],
   bounds: { left: -100, top: -34, right: 100, bottom: 61 },
+  shadow: undefined,
 }
 
 describe('editorText and paragraphLengths', () => {

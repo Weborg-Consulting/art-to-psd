@@ -17,6 +17,13 @@ const DUPLICATE = / \(\d+\)\.art$/i
 function textProblem(layer: ArtLayer, got: DecodedLayer | undefined): string | undefined {
   if (layer.text && got?.text?.text !== layer.text.text) return 'editable text missing or different'
   if (!layer.text && got?.text) return 'unexpected text'
+  return shadowProblem(layer, got)
+}
+
+function shadowProblem(layer: ArtLayer, got: DecodedLayer | undefined): string | undefined {
+  const shadow = got?.effects?.dropShadow?.[0]
+  if (layer.text?.shadow && shadow?.enabled !== false) return 'switched-off shadow missing'
+  if (!layer.text?.shadow && got?.effects) return 'unexpected effects'
   return undefined
 }
 

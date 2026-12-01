@@ -2,6 +2,7 @@
 // text layer: size, line spacing, alignment, rotation and where the first
 // line's baseline sits. Measured against 382 text layers in real drawings.
 
+import type { DropShadow } from '../psd/effects'
 import type { Justification, TextLayerSpec } from '../psd/text-layer'
 import type { PlistDict } from './plist'
 
@@ -141,6 +142,44 @@ export function turnedWidth(rect: Rect, blockHeight: number, cos: number, sin: n
   return Math.max(0, mean)
 }
 
+/**
+ * ArtStudio's text shadow as a Photoshop drop shadow. ArtStudio stores an
+ * offset in canvas pixels, down and right positive (checked against the drawn
+ * pixels); Photoshop stores the light's angle and a distance, the shadow
+ * falling away from the light.
+ */
+export function textShadow(m: PlistDict): DropShadow | undefined {
+  if (m.textShadow !== true) return undefined
+  const dx = num(m.textShadowOffsetX, 0)
+  const dy = num(m.textShadowOffsetY, 0)
+  return {
+    color: {
+      r: colorByte(m.textShadowColorR),
+      g: colorByte(m.textShadowColorG),
+      b: colorByte(m.textShadowColorB),
+    },
+    opacity: Math.min(1, Math.max(0, num(m.textShadowOpacity, 1))),
+    angle: (Math.atan2(dy, -dx) * 180) / Math.PI,
+    distance: Math.hypot(dx, dy),
+  }
+}
+
+/** The text's own box: the drawn box less the part only the shadow covers. */
+export function withoutShadow(rect: Rect, m: PlistDict): Rect {
+  if (m.textShadow !== true) return rect
+  const dx = num(m.textShadowOffsetX, 0)
+  const dy = num(m.textShadowOffsetY, 0)
+  const width = rect.width - Math.abs(dx)
+  const height = rect.height - Math.abs(dy)
+  if (width <= 0 || height <= 0) return rect
+  return {
+    left: rect.left + Math.max(0, -dx),
+    top: rect.top + Math.max(0, -dy),
+    width,
+    height,
+  }
+}
+
 /** The Photoshop text for an ArtStudio text layer, or undefined if it has none. */
 export function textLayerSpec(m: PlistDict, rect: Rect): TextLayerSpec | undefined {
   const text = m.textText
@@ -153,7 +192,7 @@ export function textLayerSpec(m: PlistDict, rect: Rect): TextLayerSpec | undefin
   const metrics = FONT_METRICS[font]
   const j = justification(m.textAlignment)
   const { transform, bounds } = placement({
-    rect,
+    rect: withoutShadow(rect, m),
     size,
     lines: inkLines(text),
     justification: j,
@@ -169,5 +208,6 @@ export function textLayerSpec(m: PlistDict, rect: Rect): TextLayerSpec | undefin
     leading: metrics ? metrics.lineHeight * size : undefined,
     transform,
     bounds,
+    shadow: textShadow(m),
   }
 }
