@@ -9,11 +9,15 @@ import {
   convertingStatus,
   downloadAllState,
   failureStatus,
+  offersSaveTo,
+  PSD_TYPE,
   psdFileName,
   readyStatus,
   reportEmailUrl,
   wrongTypeStatus,
   reportUrl,
+  saveAllLabel,
+  shareProblem,
   warnedStatus,
   type Report,
 } from './format'
@@ -56,10 +60,12 @@ function reportLinks(report: Report, className: string): HTMLAnchorElement[] {
 // beside them carry the meaning.
 const ICON_DOWNLOAD =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>'
+const ICON_SHARE =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg>'
 const ICON_DONE =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
 
-function setLabel(a: HTMLAnchorElement, icon: string, text: string): void {
+function setLabel(a: HTMLElement, icon: string, text: string): void {
   const glyph = el('span', { className: 'icon' })
   glyph.innerHTML = icon
   a.replaceChildren(glyph, el('span', { textContent: text }))
@@ -87,6 +93,48 @@ function downloadLink(file: File, psd: Blob, label: string): HTMLAnchorElement {
     markDownloaded(a)
   })
   return a
+}
+
+/** Set once on load: whether this device gets "Save to…" buttons. */
+let saveToOffered = false
+/** The PSD each "Save to…" button hands to the share sheet. */
+const sharedFiles = new WeakMap<Element, File>()
+
+/** Whether the share sheet here would take a PSD. */
+function shareTakesPsd(): boolean {
+  if (!('canShare' in navigator)) return false
+  try {
+    return navigator.canShare({ files: [new File([], 'probe.psd', { type: PSD_TYPE })] })
+  } catch {
+    return false
+  }
+}
+
+/** Open the share sheet with these files; say so if it couldn't open. */
+function share(files: File[]): void {
+  const problem = document.querySelector<HTMLElement>('#share-problem')
+  if (problem) problem.hidden = true
+  // Called straight from the tap: the share sheet only opens during one.
+  navigator.share({ files }).catch((error: unknown) => {
+    const message = shareProblem(error)
+    if (message && problem) {
+      problem.textContent = message
+      problem.hidden = false
+    }
+  })
+}
+
+/** "Save to…": the share sheet, for Save to Files or sending to Procreate. */
+function saveToButton(file: File, psd: Blob, warned: boolean): HTMLButtonElement {
+  const button = el('button', { className: 'btn quiet small save-to', type: 'button' })
+  setLabel(button, ICON_SHARE, 'Save to…')
+  if (warned) button.dataset.warned = 'true'
+  const shared = new File([psd], psdFileName(file.name), { type: PSD_TYPE })
+  sharedFiles.set(button, shared)
+  button.addEventListener('click', () => {
+    share([shared])
+  })
+  return button
 }
 
 function newRow(file: File): Row {
@@ -122,7 +170,9 @@ function showReady(row: Row, psd: Blob, info: ConversionInfo): void {
     status.textContent = readyStatus(info, psd.size)
     status.classList.add('ok')
   }
-  row.item.querySelector('.top')?.append(downloadLink(row.file, psd, 'Download PSD'))
+  const top = row.item.querySelector('.top')
+  top?.append(downloadLink(row.file, psd, 'Download PSD'))
+  if (saveToOffered) top?.append(saveToButton(row.file, psd, false))
   const links = reportLinks({ kind: 'looks-wrong', info }, 'textlink')
   row.item.append(
     el(
@@ -150,7 +200,8 @@ function showWarned(row: Row, psd: Blob, info: ConversionInfo): void {
       "Check the PSD. If something's off, send us the file and we'll work on supporting it.",
   })
   const reports = reportLinks({ kind: 'warning', info }, 'btn quiet small')
-  const actions = el('div', { className: 'row' }, save, ...reports)
+  const saveTo = saveToOffered ? [saveToButton(row.file, psd, true)] : []
+  const actions = el('div', { className: 'row' }, save, ...saveTo, ...reports)
   row.item.append(el('div', { className: 'warnbox', role: 'group' }, list, advice, actions))
 }
 
@@ -207,12 +258,20 @@ async function convertRow(row: Row): Promise<boolean> {
 }
 
 /** Keep "Download all" in step with the list: its count, and what it skips. */
-function refreshDownloadAll(list: HTMLElement, button: HTMLButtonElement, note: HTMLElement): void {
+function refreshDownloadAll(
+  list: HTMLElement,
+  buttons: { download: HTMLButtonElement; save: HTMLButtonElement | null },
+  note: HTMLElement,
+): void {
   const ready = list.querySelectorAll('a[download]:not([data-warned])').length
   const warned = list.querySelectorAll('a[download][data-warned]').length
   const state = downloadAllState(ready, warned)
-  button.textContent = state.label
-  button.disabled = state.disabled
+  buttons.download.textContent = state.label
+  buttons.download.disabled = state.disabled
+  if (buttons.save) {
+    buttons.save.textContent = saveAllLabel(ready)
+    buttons.save.disabled = state.disabled
+  }
   note.textContent = state.note
   note.hidden = state.note === ''
 }
@@ -243,8 +302,11 @@ export function mountApp(): void {
   if (!picker || !drop || !list || !actions || !tip || !downloadAll || !downloadAllNote) {
     throw new Error('Page markup is missing')
   }
+  saveToOffered = offersSaveTo(shareTakesPsd(), navigator.maxTouchPoints)
+  const saveAll = document.querySelector<HTMLButtonElement>('#save-all')
+  if (saveAll) saveAll.hidden = !saveToOffered
   const refresh = (): void => {
-    refreshDownloadAll(list, downloadAll, downloadAllNote)
+    refreshDownloadAll(list, { download: downloadAll, save: saveAll }, downloadAllNote)
   }
   for (const link of document.querySelectorAll<HTMLAnchorElement>('#tip-link, #footer-tip')) {
     link.href = KOFI_URL
@@ -289,6 +351,12 @@ export function mountApp(): void {
       a.click()
     })
   })
+  saveAll?.addEventListener('click', () => {
+    const files = [...list.querySelectorAll('button.save-to:not([data-warned])')].flatMap(
+      (b) => sharedFiles.get(b) ?? [],
+    )
+    share(files)
+  })
   document.querySelector('#clear')?.addEventListener('click', () => {
     list.querySelectorAll<HTMLAnchorElement>('a[download]').forEach((a) => {
       URL.revokeObjectURL(a.href)
@@ -296,6 +364,8 @@ export function mountApp(): void {
     queue.length = 0
     list.replaceChildren()
     actions.hidden = true
+    const problem = document.querySelector<HTMLElement>('#share-problem')
+    if (problem) problem.hidden = true
     tip.hidden = true
     refresh()
   })

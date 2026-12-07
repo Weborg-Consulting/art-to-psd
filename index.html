@@ -27,7 +27,7 @@
     <meta name="google-site-verification" content="9LEMPyJa144x9P7xr2_ESbIzKR2tUyGp4WZDOpXNsc0" />
     <meta
       name="description"
-      content="Open .art drawings from older versions of ArtStudio in Photoshop, Procreate, Affinity Photo, Krita or Photopea, with every layer. Runs in your browser; nothing is uploaded."
+      content="Open .art drawings from older versions of ArtStudio in Photoshop, Procreate, Affinity Photo, Krita, Photopea and most other apps that open PSDs, with every layer. Runs in your browser; nothing is uploaded."
     />
   </head>
   <body>
@@ -36,7 +36,7 @@
       <p class="lede">
         Made in an older version of ArtStudio and can't open them anywhere else? Pick the files
         below and get PSDs that keep your layers. They open in Photoshop, Procreate, Affinity Photo,
-        Krita and Photopea.
+        Krita, Photopea and most other apps that open PSDs.
       </p>
 
       <div class="privacy">
@@ -69,6 +69,9 @@
         <button class="btn quiet small" id="download-all" type="button" disabled>
           Download all
         </button>
+        <button class="btn quiet small" id="save-all" type="button" disabled hidden>
+          Save all to…
+        </button>
         <button class="btn quiet small" id="clear" type="button">Clear list</button>
         <p
           class="actions-note"
@@ -78,6 +81,7 @@
           hidden
         ></p>
       </div>
+      <p class="hint" id="share-problem" role="alert" hidden></p>
       <p class="hint" id="download-hint" hidden>
         On iPhone and iPad, downloaded files are in the Files app, under <strong>Downloads</strong>.
       </p>
@@ -112,7 +116,7 @@
           </li>
           <li>A flattened preview, so Finder, Files and Preview show the picture.</li>
         </ul>
-        <h2>Not supported yet</h2>
+        <h2>Limits</h2>
         <ul>
           <li>
             Once you edit a text layer, it may move a little, especially if it was turned at an
@@ -131,7 +135,8 @@
             time.
           </li>
           <li>
-            Tap <strong>Download PSD</strong> on each file. Downloads go to the Files app, under
+            Tap <strong>Save to…</strong> to pick a folder in Files, or to send the PSD straight to
+            Procreate. <strong>Download PSD</strong> puts it in the Files app, under
             <strong>Downloads</strong>.
           </li>
         </ul>

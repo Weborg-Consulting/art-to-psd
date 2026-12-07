@@ -6,6 +6,10 @@ import {
   ARTSTUDIO_NOT_SUPPORTED,
   convertingStatus,
   downloadAllState,
+  offersSaveTo,
+  saveAllLabel,
+  SHARE_FAILED,
+  shareProblem,
   UNEXPECTED,
   failureStatus,
   formatMB,
@@ -240,5 +244,38 @@ describe('downloadAllState', () => {
 
   it('is disabled when there is nothing clean to download', () => {
     expect(downloadAllState(0, 2)).toMatchObject({ label: 'Download all', disabled: true })
+  })
+})
+
+describe('offersSaveTo', () => {
+  it.each([
+    [true, 5, true],
+    [true, 0, false],
+    [false, 5, false],
+    [false, 0, false],
+  ])('share sheet takes a PSD: %s, touch points %d -> %s', (canShare, touch, want) => {
+    expect(offersSaveTo(canShare, touch)).toBe(want)
+  })
+})
+
+describe('saveAllLabel', () => {
+  it('counts the clean files it will share', () => {
+    expect(saveAllLabel(3)).toBe('Save all to… (3)')
+    expect(saveAllLabel(0)).toBe('Save all to…')
+  })
+})
+
+describe('shareProblem', () => {
+  it('stays quiet when the person closes the share sheet', () => {
+    expect(shareProblem(new DOMException('Share canceled', 'AbortError'))).toBeUndefined()
+  })
+
+  it.each([
+    new DOMException('Not allowed', 'NotAllowedError'),
+    new DOMException('Busy', 'InvalidStateError'),
+    new TypeError('bad data'),
+    'plain string',
+  ])('points to Download PSD for any other failure (%s)', (error) => {
+    expect(shareProblem(error)).toBe(SHARE_FAILED)
   })
 })

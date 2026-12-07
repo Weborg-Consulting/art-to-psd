@@ -40,6 +40,32 @@ export function downloadAllState(ready: number, warned: number): DownloadAllStat
   }
 }
 
+/** The type the share sheet is given, so it offers apps that open PSDs (Procreate, Photoshop). */
+export const PSD_TYPE = 'image/vnd.adobe.photoshop'
+
+/**
+ * Offer "Save to…" where the share sheet takes a PSD and has Save to Files: touch
+ * devices, which in practice means iPhone and iPad. On a computer the share sheet
+ * has no "save to a folder", so plain downloads are clearer there.
+ */
+export function offersSaveTo(canShareFile: boolean, touchPoints: number): boolean {
+  return canShareFile && touchPoints > 0
+}
+
+/** The "Save all to…" button for this many clean files. */
+export function saveAllLabel(ready: number): string {
+  return ready > 0 ? `Save all to… (${ready})` : 'Save all to…'
+}
+
+export const SHARE_FAILED =
+  "Couldn't open the share sheet. Use Download PSD instead; the file goes to Files, under Downloads."
+
+/** What to tell the person when sharing ends in an error; undefined when they just closed the sheet. */
+export function shareProblem(error: unknown): string | undefined {
+  if (error instanceof Error && error.name === 'AbortError') return undefined
+  return SHARE_FAILED
+}
+
 export function psdFileName(artName: string): string {
   return artName.replace(/\.(art|artstudio)$/i, '') + '.psd'
 }

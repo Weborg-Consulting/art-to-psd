@@ -11,6 +11,7 @@ export class FileRow {
   readonly looksWrong: Locator
   readonly warnings: Locator
   readonly preview: Locator
+  readonly saveTo: Locator
 
   constructor(readonly root: Locator) {
     this.status = root.getByRole('status')
@@ -22,6 +23,7 @@ export class FileRow {
     this.looksWrong = root.getByText('Does something look wrong?')
     this.warnings = root.getByRole('group').getByRole('listitem')
     this.preview = root.getByRole('img', { name: /^Preview of / })
+    this.saveTo = root.getByRole('button', { name: 'Save to…' })
   }
 
   /** Click a download link and return the resulting download. */
@@ -40,6 +42,8 @@ export class ConverterPage {
   readonly fileList: Locator
   readonly downloadAll: Locator
   readonly downloadAllNote: Locator
+  readonly saveAll: Locator
+  readonly shareProblem: Locator
   readonly clearList: Locator
   readonly sourceLink: Locator
   readonly tipCard: Locator
@@ -53,6 +57,8 @@ export class ConverterPage {
     this.picker = page.locator('input[type=file]')
     this.fileList = page.getByRole('list', { name: 'Files' })
     this.downloadAll = page.getByRole('button', { name: /^Download all/ })
+    this.saveAll = page.getByRole('button', { name: /^Save all to…/ })
+    this.shareProblem = page.getByRole('alert')
     this.downloadAllNote = page.getByRole('status', { name: 'Files left out of Download all' })
     this.clearList = page.getByRole('button', { name: 'Clear list' })
     this.sourceLink = page.getByRole('link', { name: 'report it on GitHub' })
