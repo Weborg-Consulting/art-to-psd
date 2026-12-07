@@ -114,7 +114,8 @@ h1 {
   padding: 7px 14px;
   font-size: 15px;
 }
-.btn.download {
+.btn.download,
+.btn.save-to {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -233,7 +234,8 @@ ul.files {
   flex-wrap: wrap;
   margin-top: 16px;
 }
-.actions[hidden] {
+.actions[hidden],
+.btn[hidden] {
   display: none;
 }
 .tip {
