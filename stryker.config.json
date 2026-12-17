@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker/master/packages/core/schema/stryker-core.schema.json",
+  "testRunner": "vitest",
+  "vitest": { "configFile": "vitest.stryker.config.ts" },
+  "coverageAnalysis": "perTest",
+  "mutate": [
+    "src/**/*.ts",
+    "!src/**/*.test.ts",
+    "!src/main.ts",
+    "!src/ui/dom.ts",
+    "!src/ui/config.ts",
+    "!src/art/reader.ts",
+    "!src/art/errors.ts",
+    "!src/art/messages.ts",
+    "!src/convert.ts",
+    "!src/core/yield.ts"
+  ],
+  "concurrency": 8,
+  "tempDirName": ".stryker-tmp",
+  "reporters": ["clear-text"]
+}

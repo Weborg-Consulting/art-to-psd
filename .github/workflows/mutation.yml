@@ -1,0 +1,25 @@
+name: Mutation
+
+# Weekly mutation run: StrykerJS over the unit-tested source, through the org's shared workflow
+# (Weborg-Consulting/.github, mutation.yml). A REPORT, never a gate: read the run summary for
+# the score per file and the surviving mutants, and the artifact for the HTML report.
+# Only the unit tests run (vitest.stryker.config.ts), so a run stays short.
+
+on:
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    uses: Weborg-Consulting/.github/.github/workflows/mutation.yml@main
+    with:
+      name: unit
+      working-directory: .
+      runner-plugin: '@stryker-mutator/vitest-runner'
+      pre-checkout: >-
+        docker run --rm -v "$PWD":/w alpine:3.20 sh -c
+        'rm -rf /w/test-results /w/playwright-report' || true
