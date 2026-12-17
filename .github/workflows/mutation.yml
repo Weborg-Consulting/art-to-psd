@@ -7,7 +7,7 @@ name: Mutation
 
 on:
   schedule:
-    - cron: '0 8 * * 1'
+    - cron: '0 4 * * 6'  # Saturday 04:00 UTC; the org's one runner is free on a weekend
   workflow_dispatch:
 
 permissions:
