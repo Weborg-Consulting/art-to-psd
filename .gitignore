@@ -7,3 +7,5 @@ test-results/
 *.art
 *.psd
 .DS_Store
+reports/mutation/
+.stryker-tmp/
